@@ -1,0 +1,19 @@
+{% set statusLabels = {
+    unresolved: 'Unresolved'|t('hiccup'),
+    snoozed: 'Snoozed'|t('hiccup'),
+    resolved: 'Resolved'|t('hiccup'),
+} %}
+{% set statusColours = {
+    unresolved: 'red',
+    snoozed: 'orange',
+    resolved: 'green',
+} %}
+<span class="status {{ statusColours[error.status] ?? '' }}"></span>{{ statusLabels[error.status] ?? error.status }}
+{% if error.status == 'snoozed' and error.snoozedUntil %}
+    <span class="light">{{ 'until {date}'|t('hiccup', { date: error.snoozedUntil|datetime('short') }) }}</span>
+{% endif %}
+{% if error.reopened %}
+    <span class="hc-chip hc-chip--reopened">{{ 'Reopened'|t('hiccup') }}</span>
+{% elseif error.isNew %}
+    <span class="hc-chip hc-chip--new">{{ 'New'|t('hiccup') }}</span>
+{% endif %}

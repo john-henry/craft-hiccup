@@ -1,0 +1,25 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_89_90)">
+<path d="M0 36C0 16.1178 16.1178 0 36 0H64C83.8822 0 100 16.1178 100 36V64C100 83.8822 83.8822 100 64 100H36C16.1178 100 0 83.8822 0 64V36Z" fill="url(#paint0_radial_89_90)"/>
+<mask id="stroke0_89_90" fill="white">
+<path d="M6 36C6 19.4315 19.4315 6 36 6H64C80.5685 6 94 19.4315 94 36V64C94 80.5685 80.5685 94 64 94H36C19.4315 94 6 80.5685 6 64V36Z"/>
+</mask>
+<path d="M36 94H64C80.5685 94 94 80.5685 94 64V36C94 19.4315 80.5685 6 64 6H36C19.4315 6 6 19.4315 6 36V64C6 80.5685 19.4315 94 36 94Z" stroke-width="4" stroke="white" mask="url(#stroke0_89_90)"/>
+<g clip-path="url(#clip1_89_90)">
+<path d="M76 76H66V48H55V62H34V76H24V24H34V52H45V38H66V24H76V76Z" fill="white"/>
+</g>
+</g>
+<defs>
+<radialGradient id="paint0_radial_89_90" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(50 50) scale(50)">
+<stop offset="0.0961538" stop-color="#FF7E00"/>
+<stop offset="0.802885" stop-color="#E6261C"/>
+<stop offset="1" stop-color="#E6261C"/>
+</radialGradient>
+<clipPath id="clip0_89_90">
+<rect width="100" height="100" fill="white"/>
+</clipPath>
+<clipPath id="clip1_89_90">
+<rect width="52" height="52" fill="white" transform="translate(24 24)"/>
+</clipPath>
+</defs>
+</svg>

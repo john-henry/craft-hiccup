@@ -1,0 +1,82 @@
+{
+  "name": "johnhenry/craft-hiccup",
+  "description": "Self-hosted error monitoring for Craft CMS. Know what broke, who it affected and where to fix it.",
+  "type": "craft-plugin",
+  "version": "1.0.0-beta.1",
+  "keywords": [
+    "error tracking",
+    "error monitoring",
+    "exception tracking",
+    "error logging",
+    "error log",
+    "self-hosted",
+    "debugging",
+    "developer tools",
+    "error alerts",
+    "stack trace",
+    "queue failures",
+    "csrf",
+    "github issues",
+    "craft commerce",
+    "user impact"
+  ],
+  "license": "proprietary",
+  "authors": [
+    {
+      "name": "John Henry",
+      "homepage": "https://johnhenry.ie"
+    }
+  ],
+  "homepage": "https://johnhenry.ie/plugins/hiccup/",
+  "require": {
+    "craftcms/cms": "^5.6",
+    "johnhenry/hiccup-core": "^1.0",
+    "php": "^8.2"
+  },
+  "require-dev": {
+    "craftcms/commerce": "^5.0",
+    "craftcms/ecs": "dev-main",
+    "craftcms/phpstan": "dev-main",
+    "phpstan/phpstan": "^2.2",
+    "putyourlightson/craft-blitz": "^5.16"
+  },
+  "suggest": {
+    "craftcms/commerce": "Records the Commerce order and cart context alongside an error",
+    "putyourlightson/craft-blitz": "Shows which failed-form pages Blitz has cached in the static cache panel"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "johnhenry\\hiccup\\": "src/"
+    }
+  },
+  "scripts": {
+    "phpstan": "phpstan --ansi --memory-limit=1G",
+    "check-cs": "ecs check --ansi",
+    "fix-cs": "ecs check --fix --ansi"
+  },
+  "config": {
+    "allow-plugins": {
+      "craftcms/plugin-installer": true,
+      "pestphp/pest-plugin": true,
+      "yiisoft/yii2-composer": true
+    },
+    "optimize-autoloader": true,
+    "sort-packages": true
+  },
+  "support": {
+    "docs": "https://johnhenry.ie/plugins/hiccup/",
+    "source": "https://github.com/john-henry/craft-hiccup",
+    "issues": "https://github.com/john-henry/craft-hiccup/issues"
+  },
+  "extra": {
+    "name": "Hiccup",
+    "handle": "hiccup",
+    "developer": "John Henry",
+    "developerUrl": "https://johnhenry.ie",
+    "documentationUrl": "https://johnhenry.ie/plugins/hiccup/",
+    "changelogUrl": "https://github.com/john-henry/craft-hiccup/blob/craft-5/CHANGELOG.md",
+    "class": "johnhenry\\hiccup\\Hiccup"
+  }
+}

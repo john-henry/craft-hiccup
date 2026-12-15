@@ -1,0 +1,530 @@
+{% extends '_layouts/cp' %}
+{% import '_includes/forms.twig' as forms %}
+{% import _self as helpers %}
+
+{% macro configWarning(setting) -%}
+    {{ 'This is being overridden by the `{setting}` config setting.'|t('app', { setting: setting })|markdown(inlineOnly=true) }}
+{%- endmacro %}
+
+{% macro paneAttributes(handle, selectedTab, tabbed = true) -%}
+    {{ attr({
+        id: 'hc-settings-' ~ handle,
+        class: selectedTab != 'hc-settings-' ~ handle ? 'hidden' : false,
+        role: tabbed ? 'tabpanel' : false,
+        aria: { labelledby: tabbed ? 'tab-hc-settings-' ~ handle : false },
+    }) }}
+{%- endmacro %}
+
+{% set readOnly = readOnly ?? false %}
+{% set isAdmin = isAdmin ?? false %}
+{% set errorTabs = errorTabs ?? [] %}
+{% set editorSource = editorSource ?? null %}
+{% set hasSiteDefault = hasSiteDefault ?? false %}
+{% set personalTab = constant('johnhenry\\hiccup\\controllers\\SettingsController::PERSONAL_TAB') %}
+{% set fullPageForm = true %}
+{% set selectedSubnavItem = 'settings' %}
+{% set title = 'Settings'|t('hiccup') %}
+{% set crumbs = [
+    { label: displayName, url: cpUrl('hiccup') },
+    { label: 'Settings'|t('hiccup') },
+] %}
+
+{% set tabLabels = isAdmin ? {
+    general: 'General'|t('hiccup'),
+    recording: 'Recording'|t('hiccup'),
+    alerts: 'Alerts'|t('hiccup'),
+    github: 'GitHub'|t('hiccup'),
+    data: 'Data and limits'|t('hiccup'),
+} : {} %}
+{% set tabLabels = tabLabels|merge({ (personalTab): 'Your editor link'|t('hiccup') }) %}
+{% set tabs = {} %}
+{% for handle, label in tabLabels %}
+    {% set tabs = tabs|merge({
+        ('hc-settings-' ~ handle): {
+            label: label,
+            url: '#hc-settings-' ~ handle,
+            class: handle in errorTabs ? 'error' : null,
+        },
+    }) %}
+{% endfor %}
+{% set selectedTab = 'hc-settings-' ~ (errorTabs|first ?: tabLabels|keys|first) %}
+{% set tablistLabel = 'Settings'|t('hiccup') %}
+
+{% do view.registerAssetBundle('johnhenry\\hiccup\\assets\\SettingsAsset') %}
+
+{% if isAdmin and readOnly %}
+    {% set contentNotice = readOnlyNotice() %}
+{% endif %}
+
+{% block content %}
+    {{ actionInput('hiccup/settings/save') }}
+    {{ redirectInput('hiccup/settings') }}
+
+    {% if isAdmin %}
+        {{ block('sharedPanes') }}
+    {% endif %}
+
+    {% set editorKinds = {
+        none: 'None (Copy path only)'|t('hiccup'),
+        phpstorm: 'PhpStorm',
+        'phpstorm-toolbox': 'PhpStorm (Toolbox)'|t('hiccup'),
+        vscode: 'VS Code',
+        'vscode-wsl': 'VS Code (WSL)'|t('hiccup'),
+        cursor: 'Cursor',
+        'cursor-wsl': 'Cursor (WSL)'|t('hiccup'),
+        custom: 'Custom URL'|t('hiccup'),
+    } %}
+    <div{{ helpers.paneAttributes(personalTab, selectedTab, isAdmin) }} data-hc-editor-fields data-hc-root="{{ root }}">
+        {% if not isAdmin %}
+            <h2>{{ 'Your editor link'|t('hiccup') }}</h2>
+        {% endif %}
+        <p>{{ 'Saved on your account, for you only. Other people set their own.'|t('hiccup') }} {{ 'It sets which editor **Open in editor** opens on an error’s page.'|t('hiccup')|markdown(inlineOnly=true) }}</p>
+
+        {% if editorSource == 'site' %}
+            <p class="notice has-icon" data-hc-editor-default>
+                <span class="icon" aria-hidden="true"></span>
+                <span class="visually-hidden">{{ 'Note:'|t('hiccup') }} </span>
+                <span>{{ isAdmin
+                    ? 'Using this site’s default from config/hiccup.php. Change a field and save to use your own.'|t('hiccup')
+                    : 'Using this site’s default from config/hiccup.php. Save to use your own.'|t('hiccup') }}</span>
+            </p>
+        {% elseif editorSource == 'user' and hasSiteDefault %}
+            <p data-hc-editor-default>
+                <button type="button" class="btn formsubmit" data-action="hiccup/editor/reset">{{ 'Use the site default'|t('hiccup') }}</button>
+            </p>
+        {% endif %}
+
+        {{ forms.selectField({
+            label: 'Editor'|t('hiccup'),
+            id: 'editorKind',
+            name: 'editor[kind]',
+            options: editorKinds|map((label, value) => { label: label, value: value })|values,
+            value: editor.kind,
+            errors: editor.getErrors('kind'),
+        }) }}
+
+        {{ forms.textField({
+            label: 'URL template'|t('hiccup'),
+            instructions: 'Use {file} for the file and {line} for the line.'|t('hiccup', { file: '`{file}`', line: '`{line}`' }),
+            id: 'editorTemplate',
+            name: 'editor[template]',
+            value: editor.template,
+            placeholder: 'myeditor://open?file={file}&line={line}',
+            maxlength: constant('johnhenry\\hiccup\\models\\EditorPreference::MAX_PATH_LENGTH'),
+            errors: editor.getErrors('template'),
+            fieldAttributes: { data: { 'hc-editor-field': 'template' } },
+        }) }}
+
+        {{ forms.textField({
+            label: 'Project name'|t('hiccup'),
+            instructions: 'The project’s name as PhpStorm shows it, usually its folder name.'|t('hiccup'),
+            id: 'editorProject',
+            name: 'editor[project]',
+            value: editor.project,
+            maxlength: constant('johnhenry\\hiccup\\models\\EditorPreference::MAX_NAME_LENGTH'),
+            errors: editor.getErrors('project'),
+            fieldAttributes: { data: { 'hc-editor-field': 'project' } },
+        }) }}
+
+        {% set fromErrors = editor.getErrors('from') %}
+        {% set fromInput %}
+            {{ forms.text({
+                id: 'editorFrom',
+                name: 'editor[from]',
+                value: editor.from,
+                placeholder: root,
+                maxlength: constant('johnhenry\\hiccup\\models\\EditorPreference::MAX_PATH_LENGTH'),
+                describedBy: [fromErrors ? 'editorFrom-errors' : null, 'editorFrom-instructions']|filter|join(' '),
+            }) }}
+            <button type="button" class="hc-text-btn" data-hc-use-root hidden>{{ 'Use {root}'|t('hiccup', { root: root }) }}</button>
+        {% endset %}
+        {{ forms.field({
+            label: 'Path on this server'|t('hiccup'),
+            instructions: 'Where the project sits on this server: {root}.'|t('hiccup', { root: root }),
+            id: 'editorFrom',
+            errors: fromErrors,
+            fieldAttributes: { data: { 'hc-editor-field': 'from' } },
+        }, fromInput) }}
+
+        {{ forms.textField({
+            label: 'Path on your computer'|t('hiccup'),
+            instructions: 'Where the same folder sits on your computer, such as \\\\wsl.localhost\\Ubuntu\\home\\you\\site or C:\\Sites\\site. Leave both paths blank to keep paths as they are.'|t('hiccup'),
+            id: 'editorTo',
+            name: 'editor[to]',
+            value: editor.to,
+            maxlength: constant('johnhenry\\hiccup\\models\\EditorPreference::MAX_PATH_LENGTH'),
+            errors: editor.getErrors('to'),
+            fieldAttributes: { data: { 'hc-editor-field': 'to' } },
+        }) }}
+
+        {{ forms.textField({
+            label: 'WSL distribution'|t('hiccup'),
+            instructions: 'The name from wsl -l, such as Ubuntu.'|t('hiccup'),
+            id: 'editorDistro',
+            name: 'editor[distro]',
+            value: editor.distro ?: 'Ubuntu',
+            maxlength: constant('johnhenry\\hiccup\\models\\EditorPreference::MAX_NAME_LENGTH'),
+            errors: editor.getErrors('distro'),
+            fieldAttributes: { data: { 'hc-editor-field': 'distro' } },
+        }) }}
+    </div>
+{% endblock %}
+
+{% block sharedPanes %}
+    <div{{ helpers.paneAttributes('general', selectedTab) }}>
+        {{ forms.textField({
+            label: 'Plugin name'|t('hiccup'),
+            instructions: 'The name shown in the control panel navigation and on the inbox pages.'|t('hiccup'),
+            id: 'pluginName',
+            name: 'settings[pluginName]',
+            value: settings.pluginName,
+            placeholder: 'Hiccup'|t('hiccup'),
+            maxlength: constant('johnhenry\\hiccup\\models\\SettingsModel::MAX_PLUGIN_NAME_LENGTH'),
+            errors: settings.getErrors('pluginName'),
+            warning: config.pluginName is defined ? helpers.configWarning('pluginName') : null,
+            disabled: readOnly or config.pluginName is defined,
+        }) }}
+    </div>
+
+    <div{{ helpers.paneAttributes('recording', selectedTab) }}>
+        {{ forms.lightswitchField({
+            label: 'Record errors'|t('hiccup'),
+            instructions: 'Turn this off to stop recording anything.'|t('hiccup'),
+            id: 'enabled',
+            name: 'settings[enabled]',
+            on: settings.enabled,
+            errors: settings.getErrors('enabled'),
+            warning: config.enabled is defined ? helpers.configWarning('enabled') : null,
+            disabled: readOnly or config.enabled is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Console commands'|t('hiccup'),
+            instructions: 'Record errors thrown by console commands.'|t('hiccup'),
+            id: 'captureConsole',
+            name: 'settings[captureConsole]',
+            on: settings.captureConsole,
+            errors: settings.getErrors('captureConsole'),
+            warning: config.captureConsole is defined ? helpers.configWarning('captureConsole') : null,
+            disabled: readOnly or config.captureConsole is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Queue jobs'|t('hiccup'),
+            instructions: 'Record errors thrown by queue jobs.'|t('hiccup'),
+            id: 'captureQueue',
+            name: 'settings[captureQueue]',
+            on: settings.captureQueue,
+            errors: settings.getErrors('captureQueue'),
+            warning: config.captureQueue is defined ? helpers.configWarning('captureQueue') : null,
+            disabled: readOnly or config.captureQueue is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Record control panel errors'|t('hiccup'),
+            instructions: 'Errors that happen while someone uses the control panel, including saving entries and running utilities.'|t('hiccup'),
+            id: 'recordCpErrors',
+            name: 'settings[recordCpErrors]',
+            on: settings.recordCpErrors,
+            errors: settings.getErrors('recordCpErrors'),
+            warning: config.recordCpErrors is defined ? helpers.configWarning('recordCpErrors') : null,
+            disabled: readOnly or config.recordCpErrors is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Record 403 errors for signed-in users'|t('hiccup'),
+            instructions: 'A signed-in user hitting a page they may not see. Off keeps these out of the inbox.'|t('hiccup'),
+            id: 'recordUser403s',
+            name: 'settings[recordUser403s]',
+            on: settings.recordUser403s,
+            errors: settings.getErrors('recordUser403s'),
+            warning: config.recordUser403s is defined ? helpers.configWarning('recordUser403s') : null,
+            disabled: readOnly or config.recordUser403s is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Failed form submissions'|t('hiccup'),
+            instructions: 'Record forms rejected by the CSRF check. These are usually visitors holding a stale token from a cached page, so each one can be a lost enquiry. What was submitted is kept along with the request details below, when those are stored, with passwords and tokens masked.'|t('hiccup'),
+            id: 'recordCsrfFailures',
+            name: 'settings[recordCsrfFailures]',
+            on: settings.recordCsrfFailures,
+            errors: settings.getErrors('recordCsrfFailures'),
+            warning: config.recordCsrfFailures is defined ? helpers.configWarning('recordCsrfFailures') : null,
+            disabled: readOnly or config.recordCsrfFailures is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Store request details'|t('hiccup'),
+            instructions: 'Keep the address, headers, submitted form or JSON body, upload names and browser of each web request that hit an error, so you can see exactly what was sent. It is kept on this server and never goes out in alerts or GitHub issues. Copy for AI adds the stored headers and body for people allowed to view request details, so take care where they paste it. MCP results add them only when Include request details in MCP results is on. Passwords, cookies, tokens, API keys and card numbers are masked.'|t('hiccup'),
+            id: 'storeRequestDetails',
+            name: 'settings[storeRequestDetails]',
+            on: settings.storeRequestDetails,
+            errors: settings.getErrors('storeRequestDetails'),
+            warning: config.storeRequestDetails is defined ? helpers.configWarning('storeRequestDetails') : null,
+            disabled: readOnly or config.storeRequestDetails is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Occurrences kept per error'|t('hiccup'),
+            instructions: 'How many of an error\'s most recent occurrences are kept, each with its own stack trace, environment and request, so you can step through them. Between 1 and 500. The oldest is let go as each new one comes in, and lowering this trims every error at the next clean-up. Counts and charts cover every occurrence that was recorded, whether its details are kept or not, but not the ones the per-minute limits drop.'|t('hiccup'),
+            id: 'occurrencesPerError',
+            name: 'settings[occurrencesPerError]',
+            value: settings.occurrencesPerError,
+            type: 'number',
+            min: 1,
+            max: 500,
+            size: 6,
+            errors: settings.getErrors('occurrencesPerError'),
+            warning: config.occurrencesPerError is defined ? helpers.configWarning('occurrencesPerError') : null,
+            disabled: readOnly or config.occurrencesPerError is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Logged errors from all plugins'|t('hiccup'),
+            instructions: 'Records error-level log messages from every installed plugin, using each plugin’s handle as its log category. New plugins are picked up automatically. Some plugins log errors you can’t act on, so expect some noise.'|t('hiccup'),
+            id: 'captureAllPluginLogs',
+            name: 'settings[captureAllPluginLogs]',
+            on: settings.captureAllPluginLogs,
+            errors: settings.getErrors('captureAllPluginLogs'),
+            warning: config.captureAllPluginLogs is defined ? helpers.configWarning('captureAllPluginLogs') : null,
+            disabled: readOnly or config.captureAllPluginLogs is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Log categories'|t('hiccup'),
+            instructions: 'Uncaught errors are recorded without this. Use it for errors a plugin or module catches and only writes to the log. List the log categories to record, comma separated, as exact names or a prefix ending in `*`, such as `commerce*`.'|t('hiccup'),
+            id: 'captureLogCategories',
+            name: 'settings[captureLogCategories]',
+            value: settings.captureLogCategories|join(', '),
+            errors: settings.getErrors('captureLogCategories'),
+            warning: config.captureLogCategories is defined ? helpers.configWarning('captureLogCategories') : null,
+            disabled: readOnly or config.captureLogCategories is defined,
+        }) }}
+
+        {% set ignoredHtml %}
+            {% if settings.ignoredExceptions is empty %}
+                <p class="light">{{ 'None set'|t('hiccup') }}</p>
+            {% else %}
+                <ul>
+                    {% for class in settings.ignoredExceptions %}
+                        <li><code>{{ class }}</code></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        {% endset %}
+
+        {{ forms.field({
+            label: 'Ignored exceptions'|t('hiccup'),
+            instructions: 'These exception classes, and their subclasses, are never recorded. They are set in config/hiccup.php and cannot be changed here.'|t('hiccup'),
+            fieldset: true,
+        }, ignoredHtml) }}
+    </div>
+
+    <div{{ helpers.paneAttributes('alerts', selectedTab) }}>
+        {{ forms.autosuggestField({
+            label: 'Recipients'|t('hiccup'),
+            instructions: 'Comma separated email addresses or environment variables. Leave empty to send no alerts.'|t('hiccup'),
+            id: 'alertRecipients',
+            name: 'settings[alertRecipients]',
+            value: settings.alertRecipients,
+            suggestEnvVars: true,
+            errors: settings.getErrors('alertRecipients'),
+            warning: config.alertRecipients is defined ? helpers.configWarning('alertRecipients') : null,
+            disabled: readOnly or config.alertRecipients is defined,
+        }) }}
+
+        {% set testAlertBusy = 'Sending a test alert'|t('hiccup') %}
+        <div class="field">
+            {{ forms.button({
+                label: 'Send a test alert'|t('hiccup'),
+                spinner: true,
+                busyMessage: testAlertBusy,
+                attributes: {
+                    data: { 'hc-test-alert': true, 'busy-message': testAlertBusy },
+                },
+            }) }}
+        </div>
+
+        {{ forms.autosuggestField({
+            label: 'Slack webhook URL'|t('hiccup'),
+            instructions: 'Alerts are also posted to a Slack channel. Create an incoming webhook in Slack for that channel, put its URL in your .env file, and enter the variable’s name here, for example $HICCUP_SLACK_WEBHOOK_SECRET. Anyone who has the URL can post to the channel, so it is never stored here, and a name ending in _SECRET keeps Craft from showing it. Leave empty to post nothing.'|t('hiccup'),
+            id: 'slackWebhookUrl',
+            name: 'settings[slackWebhookUrl]',
+            value: settings.slackWebhookUrl starts with '$' ? settings.slackWebhookUrl : '',
+            placeholder: '$HICCUP_SLACK_WEBHOOK_SECRET',
+            suggestEnvVars: true,
+            errors: settings.getErrors('slackWebhookUrl'),
+            warning: config.slackWebhookUrl is defined ? helpers.configWarning('slackWebhookUrl') : (slackWebhookWarning ?? null),
+            disabled: readOnly or config.slackWebhookUrl is defined,
+        }) }}
+
+        {% set testSlackBusy = 'Sending a test message to Slack'|t('hiccup') %}
+        <div class="field">
+            {{ forms.button({
+                label: 'Send a test message to Slack'|t('hiccup'),
+                spinner: true,
+                busyMessage: testSlackBusy,
+                attributes: {
+                    data: { 'hc-test-slack': true, 'busy-message': testSlackBusy },
+                },
+            }) }}
+        </div>
+
+        {{ forms.textField({
+            label: 'Cooldown (minutes)'|t('hiccup'),
+            instructions: 'The least time between two alerts for the same error.'|t('hiccup'),
+            id: 'alertCooldownMinutes',
+            name: 'settings[alertCooldownMinutes]',
+            value: settings.alertCooldownMinutes,
+            type: 'number',
+            min: 1,
+            size: 6,
+            errors: settings.getErrors('alertCooldownMinutes'),
+            warning: config.alertCooldownMinutes is defined ? helpers.configWarning('alertCooldownMinutes') : null,
+            disabled: readOnly or config.alertCooldownMinutes is defined,
+        }) }}
+    </div>
+
+    <div{{ helpers.paneAttributes('github', selectedTab) }}>
+        {{ forms.lightswitchField({
+            label: 'Create GitHub issues'|t('hiccup'),
+            instructions: 'Lets you file an error as an issue from its page.'|t('hiccup'),
+            id: 'githubEnabled',
+            name: 'settings[githubEnabled]',
+            on: settings.githubEnabled,
+            errors: settings.getErrors('githubEnabled'),
+            warning: config.githubEnabled is defined ? helpers.configWarning('githubEnabled') : null,
+            disabled: readOnly or config.githubEnabled is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Repository'|t('hiccup'),
+            instructions: 'As owner/name, for example acme/website.'|t('hiccup'),
+            id: 'githubRepository',
+            name: 'settings[githubRepository]',
+            value: settings.githubRepository,
+            errors: settings.getErrors('githubRepository'),
+            warning: config.githubRepository is defined ? helpers.configWarning('githubRepository') : null,
+            disabled: readOnly or config.githubRepository is defined,
+        }) }}
+
+        {{ forms.autosuggestField({
+            label: 'Token'|t('hiccup'),
+            instructions: 'The name of an environment variable holding a token that can create issues in the repository, for example $GITHUB_HICCUP_TOKEN. The token itself is never stored here.'|t('hiccup'),
+            id: 'githubToken',
+            name: 'settings[githubToken]',
+            value: settings.githubToken starts with '$' ? settings.githubToken : '',
+            placeholder: '$GITHUB_HICCUP_TOKEN',
+            suggestEnvVars: true,
+            errors: settings.getErrors('githubToken'),
+            warning: config.githubToken is defined ? helpers.configWarning('githubToken') : null,
+            disabled: readOnly or config.githubToken is defined,
+        }) }}
+
+        {% set githubLabels = settings.githubLabels|split(',')|map(label => label|trim)|filter(label => label != '')|unique %}
+        {{ forms.selectizeField({
+            label: 'Labels'|t('hiccup'),
+            instructions: 'A new issue gets these labels. Press Enter or type a comma to add a label. GitHub creates any label the repository doesn’t have yet.'|t('hiccup'),
+            id: 'githubLabels',
+            name: 'settings[githubLabels]',
+            multi: true,
+            options: githubLabels|map(label => { label: label, value: label }),
+            values: githubLabels,
+            selectizeOptions: { create: true, createOnBlur: true },
+            errors: settings.getErrors('githubLabels'),
+            warning: config.githubLabels is defined
+                ? helpers.configWarning('githubLabels') ~ (settings.githubLabelsOverLimits()
+                    ? '<br>' ~ 'Only the first {max} labels are used, each up to {length} characters.'|t('hiccup', {
+                        max: constant('johnhenry\\hiccup\\issues\\IssueDraft::MAX_LABELS'),
+                        length: constant('johnhenry\\hiccup\\issues\\IssueDraft::MAX_LABEL_LENGTH'),
+                    })
+                    : '')
+                : null,
+            disabled: readOnly or config.githubLabels is defined,
+        }) }}
+    </div>
+
+    <div{{ helpers.paneAttributes('data', selectedTab) }}>
+        {{ forms.textField({
+            label: 'Retention (days)'|t('hiccup'),
+            instructions: 'How long stored occurrences, daily counts and affected users\' details are kept, and how long a resolved error is kept after it was last seen. Unresolved and snoozed errors are kept until you resolve or delete them. An error\'s totals, including its signed-in user count, are never lowered by this. Under 30 days, the error page\'s chart covers only as many days as are kept.'|t('hiccup'),
+            id: 'retentionDays',
+            name: 'settings[retentionDays]',
+            value: settings.retentionDays,
+            type: 'number',
+            min: 1,
+            max: 3650,
+            size: 6,
+            errors: settings.getErrors('retentionDays'),
+            warning: config.retentionDays is defined ? helpers.configWarning('retentionDays') : null,
+            disabled: readOnly or config.retentionDays is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Erasure log (days)'|t('hiccup'),
+            instructions: 'How long the Recent erasures log in the Hiccup Personal Data utility keeps each entry. The log records what was erased and who started it, never whose data it was.'|t('hiccup'),
+            id: 'erasureLogDays',
+            name: 'settings[erasureLogDays]',
+            value: settings.erasureLogDays,
+            type: 'number',
+            min: 1,
+            max: 3650,
+            size: 6,
+            errors: settings.getErrors('erasureLogDays'),
+            warning: config.erasureLogDays is defined ? helpers.configWarning('erasureLogDays') : null,
+            disabled: readOnly or config.erasureLogDays is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Most per error, per minute'|t('hiccup'),
+            instructions: 'Occurrences of one error recorded in a minute. The rest are dropped and not counted anywhere.'|t('hiccup'),
+            id: 'maxPerErrorPerMinute',
+            name: 'settings[maxPerErrorPerMinute]',
+            value: settings.maxPerErrorPerMinute,
+            type: 'number',
+            min: 1,
+            size: 6,
+            errors: settings.getErrors('maxPerErrorPerMinute'),
+            warning: config.maxPerErrorPerMinute is defined ? helpers.configWarning('maxPerErrorPerMinute') : null,
+            disabled: readOnly or config.maxPerErrorPerMinute is defined,
+        }) }}
+
+        {{ forms.textField({
+            label: 'Most overall, per minute'|t('hiccup'),
+            instructions: 'Occurrences of all errors together recorded in a minute. The rest are dropped and not counted anywhere.'|t('hiccup'),
+            id: 'maxPerMinute',
+            name: 'settings[maxPerMinute]',
+            value: settings.maxPerMinute,
+            type: 'number',
+            min: 1,
+            size: 6,
+            errors: settings.getErrors('maxPerMinute'),
+            warning: config.maxPerMinute is defined ? helpers.configWarning('maxPerMinute') : null,
+            disabled: readOnly or config.maxPerMinute is defined,
+        }) }}
+
+        {% set mcpUnavailable = not (mcpAvailable ?? true) ? 'This Craft version has no MCP server. Update to Craft 5.12.1 or later to use these tools.'|t('hiccup') : null %}
+
+        {{ forms.lightswitchField({
+            label: 'MCP tools'|t('hiccup'),
+            instructions: 'Lets coding assistants such as Claude Code and Cursor read errors, and resolve, snooze and reopen them, through Craft’s own MCP server. Each person gets only the tools their Hiccup permissions allow. Assistants that connect over HTTP also need Craft’s MCP server turned on in Settings → MCP; the `craft mcp/serve` console command works without it. The tools need Craft 5.12.1 or later.'|t('hiccup'),
+            id: 'mcpEnabled',
+            name: 'settings[mcpEnabled]',
+            on: settings.mcpEnabled,
+            errors: settings.getErrors('mcpEnabled'),
+            warning: config.mcpEnabled is defined ? helpers.configWarning('mcpEnabled') : mcpUnavailable,
+            disabled: readOnly or config.mcpEnabled is defined,
+        }) }}
+
+        {{ forms.lightswitchField({
+            label: 'Include request details in MCP results'|t('hiccup'),
+            instructions: 'Adds an occurrence’s stored request method, headers and body to MCP results, for people allowed to view request details. The results go to whatever service the coding assistant uses, so leave this off unless you need it. Passwords, cookies, tokens, API keys and card numbers are masked either way.'|t('hiccup'),
+            id: 'mcpIncludeRequestDetails',
+            name: 'settings[mcpIncludeRequestDetails]',
+            on: settings.mcpIncludeRequestDetails,
+            errors: settings.getErrors('mcpIncludeRequestDetails'),
+            warning: config.mcpIncludeRequestDetails is defined ? helpers.configWarning('mcpIncludeRequestDetails') : null,
+            disabled: readOnly or config.mcpIncludeRequestDetails is defined,
+        }) }}
+    </div>
+{% endblock %}

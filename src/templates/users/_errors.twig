@@ -1,0 +1,161 @@
+{% do view.registerAssetBundle('johnhenry\\hiccup\\assets\\HiccupAsset') %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'hiccup/_partials/path' as path %}
+{% import 'hiccup/_partials/time' as time %}
+
+{% set statusLabels = {
+    all: 'All'|t('hiccup'),
+    unresolved: 'Unresolved'|t('hiccup'),
+    resolved: 'Resolved'|t('hiccup'),
+    snoozed: 'Snoozed'|t('hiccup'),
+} %}
+{% set statusColours = {
+    unresolved: 'red',
+    snoozed: 'orange',
+    resolved: 'green',
+} %}
+{% set sortLabels = {
+    recent: 'Most recent'|t('hiccup'),
+    frequent: 'Most frequent'|t('hiccup'),
+} %}
+{% set periodLabel = 'Last {days, plural, =1{day} other{# days}}'|t('hiccup', { days: period }) %}
+
+<div class="hc-user-errors-head">
+    <h2>{{ 'Error history'|t('hiccup') }}</h2>
+    <span class="light smalltext" data-hc-user-errors-source>{{ displayName }}</span>
+    {% if summary.held > 0 %}
+        <a href="{{ inboxUrl }}" class="hc-user-errors-head-link" data-hc-user-errors-inbox>
+            {{- 'View in {name}'|t('hiccup', { name: displayName }) -}}
+            <span class="visually-hidden">{{ ': all of {name}’s errors'|t('hiccup', { name: name }) }}</span>
+            <span aria-hidden="true"> →</span>
+        </a>
+    {% endif %}
+</div>
+
+{% if summary.held == 0 %}
+    <p class="zilch" data-hc-user-errors-empty>{{ '{name} hasn’t hit any errors.'|t('hiccup', { name: name }) }}</p>
+{% else %}
+    {% if summary.issues > 0 %}
+        <section class="hc-user-figures" aria-labelledby="hc-user-errors-period" data-hc-user-errors-figures>
+            <p class="light smalltext" id="hc-user-errors-period">{{ periodLabel }}</p>
+            <dl>
+                <div class="hc-widget-figure" data-hc-user-figure="issues">
+                    <dt>{{ 'Issues'|t('hiccup') }}</dt>
+                    <dd>{{ summary.issues|number }}</dd>
+                </div>
+                <div class="hc-widget-figure" data-hc-user-figure="occurrences">
+                    <dt>{{ 'Occurrences'|t('hiccup') }}</dt>
+                    <dd>{{ summary.occurrences|number }}</dd>
+                </div>
+                <div class="hc-widget-figure" data-hc-user-figure="unresolved">
+                    <dt>{{ 'Unresolved'|t('hiccup') }}</dt>
+                    <dd>{{ summary.unresolved|number }}</dd>
+                </div>
+                <div class="hc-widget-figure" data-hc-user-figure="last">
+                    <dt>{{ 'Last encountered'|t('hiccup') }}</dt>
+                    <dd>{{ time.relative(summary.lastSeen, true) }}</dd>
+                </div>
+            </dl>
+        </section>
+    {% endif %}
+
+    <form method="get" action="{{ cpUrl(craft.app.request.pathInfo) }}" class="hc-user-errors-filter" data-hc-user-errors-filter>
+        <div class="hc-user-errors-filter-field">
+            <label for="hc-user-errors-period-select">{{ 'Period'|t('hiccup') }}</label>
+            {{ forms.select({
+                id: 'hc-user-errors-period-select',
+                name: periodParam,
+                options: periods|map(days => { label: 'Last {days, plural, =1{day} other{# days}}'|t('hiccup', { days: days }), value: days }),
+                value: period,
+            }) }}
+        </div>
+        <div class="hc-user-errors-filter-field">
+            <label for="hc-user-errors-status">{{ 'Issue status'|t('hiccup') }}</label>
+            {{ forms.select({
+                id: 'hc-user-errors-status',
+                name: statusParam,
+                options: statuses|map(value => { label: statusLabels[value], value: value }),
+                value: status,
+            }) }}
+        </div>
+        <div class="hc-user-errors-filter-field">
+            <label for="hc-user-errors-sort">{{ 'Sort by'|t('hiccup') }}</label>
+            {{ forms.select({
+                id: 'hc-user-errors-sort',
+                name: sortParam,
+                options: sorts|map(value => { label: sortLabels[value], value: value }),
+                value: sort,
+            }) }}
+        </div>
+        <button type="submit" class="btn">{{ 'Apply'|t('app') }}</button>
+    </form>
+
+    {% if summary.issues == 0 %}
+        <p class="zilch" data-hc-user-errors-none>{{ '{name} hasn’t hit any errors in the last {days, plural, =1{day} other{# days}}.'|t('hiccup', { name: name, days: period }) }}</p>
+    {% elseif errors is empty %}
+        <p class="zilch" data-hc-user-errors-none>{{ 'None of {name}’s errors are {status}.'|t('hiccup', { name: name, status: statusLabels[status]|lower }) }}</p>
+    {% else %}
+        <div class="hc-table-scroll">
+            <table class="data fullwidth hc-user-errors-table" id="hc-user-errors-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ 'Error'|t('hiccup') }}</th>
+                        <th scope="col" data-hc-user-errors-status-head>
+                            {{- 'Issue status'|t('hiccup') }}
+                            <span class="info">{{ 'The state of the issue in Hiccup, not whether this user’s problem is resolved.'|t('hiccup') }}</span>
+                        </th>
+                        <th scope="col" class="hc-num">{{ 'Occurrences'|t('hiccup') }}</th>
+                        <th scope="col" class="hc-num">{{ 'Last seen'|t('hiccup') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for error in errors %}
+                        <tr data-hc-user-error="{{ error.id }}">
+                            <th scope="row" class="hc-user-error-cell">
+                                <a href="{{ error.url }}"><strong>{{ error.heading }}</strong></a>
+                                {% if error.reopened %}
+                                    <span class="hc-chip hc-chip--reopened">{{ 'Reopened'|t('hiccup') }}</span>
+                                {% elseif error.isNew %}
+                                    <span class="hc-chip hc-chip--new">{{ 'New'|t('hiccup') }}</span>
+                                {% endif %}
+                                <div class="hc-user-error-line light" data-hc-user-error-line>
+                                    {%- if error.userLastPath -%}
+                                        {{ 'Last page'|t('hiccup') }} <span class="hc-user-error-path" dir="ltr">{{ path.wrap(error.userLastPath) }}</span>
+                                    {%- else -%}
+                                        {{ 'No page recorded'|t('hiccup') }}
+                                    {%- endif -%}
+                                    {%- if not error.userDetailsKept -%}
+                                        <span class="visually-hidden">.</span> <span class="hc-user-error-expired" data-hc-user-error-expired>
+                                            {{- tag('span', { class: 'hc-user-error-expired-icon', 'aria-hidden': 'true', html: iconSvg('circle-info') }) -}}
+                                            {{- 'Occurrence details no longer kept'|t('hiccup') -}}
+                                        </span>
+                                    {%- endif -%}
+                                </div>
+                            </th>
+                            <td class="hc-user-error-status" data-hc-user-error-status>
+                                <span class="status {{ statusColours[error.status] ?? '' }}"></span>{{ statusLabels[error.status] ?? error.status }}
+                            </td>
+                            <td class="hc-num" data-hc-user-error-count><strong>{{ error.userTimes|number }}</strong></td>
+                            <td class="hc-num" data-hc-user-error-seen>{{ time.relative(error.userLastSeen, true) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include '_includes/pagination' with {
+            pageInfo: pageInfo,
+            itemLabel: 'error'|t('hiccup'),
+            itemsLabel: 'errors'|t('hiccup'),
+        } only %}
+    {% endif %}
+
+    {% if summary.expired > 0 %}
+        <p class="light" data-hc-user-errors-older>{{ '{count, plural, =1{# older error isn’t listed: its details have expired, and only its count is kept.} other{# older errors aren’t listed: their details have expired, and only their counts are kept.}}'|t('hiccup', { count: summary.expired }) }}</p>
+    {% endif %}
+
+    {% if footerLink %}
+        <p class="hc-user-errors-inbox">
+            <a href="{{ inboxUrl }}" data-hc-user-errors-inbox-footer>{{ 'View all errors for this user in {name}'|t('hiccup', { name: displayName }) }}<span aria-hidden="true"> →</span></a>
+        </p>
+    {% endif %}
+{% endif %}

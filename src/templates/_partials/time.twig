@@ -1,0 +1,9 @@
+{% macro relative(date, standalone = false, tooltip = false) %}
+    {%- set text = hiccupRelativeTime(date) -%}
+    {%- set exactText = hiccupExactTime(date) -%}
+    <time datetime="{{ date|atom }}"{% if tooltip %} title="{{ exactText }}"{% endif %}>{{ standalone ? text|slice(0, 1)|upper ~ text|slice(1) : text }}<span class="visually-hidden"> ({{ exactText }})</span></time>
+{%- endmacro %}
+
+{% macro compact(date) %}
+    <time datetime="{{ date|atom }}">{{ hiccupCompactTime(date) }}</time>
+{%- endmacro %}

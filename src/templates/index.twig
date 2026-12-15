@@ -1,0 +1,560 @@
+{% extends 'hiccup/_layouts/cp' %}
+{% import '_includes/forms.twig' as forms %}
+{% import 'hiccup/_partials/time' as time %}
+
+{% set title = 'Inbox'|t('hiccup') %}
+{% set selectedSubnavItem = 'inbox' %}
+
+{% set filters = {
+    search: search ?: null,
+    sort: sort != 'lastSeen' ? sort : null,
+    plugin: plugin ?: null,
+    where: where ?: null,
+    githubIssue: githubIssue ?: null,
+    hideBots: hideBots ? 1 : null,
+    attention: 'attention' in quick ? 1 : null,
+    users: 'users' in quick ? 1 : null,
+    new: 'new' in quick ? 1 : null,
+    reopened: 'reopened' in quick ? 1 : null,
+    rising: 'rising' in quick ? 1 : null,
+    noIssue: 'noIssue' in quick ? 1 : null,
+    (siteParam): site ? site.handle : null,
+    (userParam): filterUser ? filterUser.id : null,
+}|filter(value => value is not null) %}
+
+{% set tabLabels = {
+    unresolved: 'Unresolved'|t('hiccup'),
+    snoozed: 'Snoozed'|t('hiccup'),
+    resolved: 'Resolved'|t('hiccup'),
+    all: 'All'|t('hiccup'),
+} %}
+
+{% set crumbs = [
+    { label: displayName, url: cpUrl('hiccup', site ? { (siteParam): site.handle } : {}) },
+    { label: tabLabels[tab] },
+] %}
+{% if siteMenuItems is not empty %}
+    {% set crumbs = [{
+        id: 'site-crumb',
+        icon: 'world',
+        label: site ? site.name|t('site') : 'All sites'|t('hiccup'),
+        menu: { items: siteMenuItems, label: 'Select site'|t('app') },
+    }]|merge(crumbs) %}
+{% endif %}
+
+{% set tabs = {} %}
+{% for handle, label in tabLabels %}
+    {% set tabs = tabs|merge({
+        (handle): {
+            label: label ~ ' (' ~ (tabCounts[handle] ?? 0)|number ~ ')',
+            url: cpUrl('hiccup/' ~ handle, filters),
+        },
+    }) %}
+{% endfor %}
+{% set selectedTab = tab %}
+{% set tablistLabel = 'Error status'|t('hiccup') %}
+
+{% set sortLabels = {
+    lastSeen: 'Last seen'|t('hiccup'),
+    firstSeen: 'First seen'|t('hiccup'),
+    count: 'Occurrences'|t('hiccup'),
+    userCount: 'Signed-in users'|t('hiccup'),
+} %}
+
+{% set quickChips = [
+    { key: 'attention', label: 'Needs attention'|t('hiccup'), on: 'attention' in quick },
+    { key: 'users', label: 'Affecting signed-in users'|t('hiccup'), on: 'users' in quick },
+    { key: 'new', label: 'New today'|t('hiccup'), on: 'new' in quick },
+    { key: 'reopened', label: 'Reopened'|t('hiccup'), on: 'reopened' in quick },
+    { key: 'rising', label: 'Rising'|t('hiccup'), on: 'rising' in quick },
+    { key: 'hideBots', label: 'Hide bot-only errors'|t('hiccup'), on: hideBots },
+]|merge(showNoIssueChip ? [{ key: 'noIssue', label: 'No GitHub issue'|t('hiccup'), on: 'noIssue' in quick }] : []) %}
+
+{% set chipDefinitions = {
+    attention: 'Unresolved errors that were reopened, are new, are rising, or hit signed-in users.'|t('hiccup'),
+    users: 'Hit at least one person signed in, on the front end or in the control panel.'|t('hiccup'),
+    new: 'First seen in the last 24 hours and never resolved or reopened since.'|t('hiccup'),
+    reopened: 'Came back after being resolved or snoozed. Snoozed errors show as snoozed, not new or reopened.'|t('hiccup'),
+    rising: 'At least 5 in the last 24 hours, and more than the 24 hours before, counted by the clock hour.'|t('hiccup'),
+    hideBots: 'Leaves out the errors only bots, or possible bots, have hit.'|t('hiccup'),
+    noIssue: 'Nobody has raised a GitHub issue for it.'|t('hiccup'),
+} %}
+{% set definitionList %}
+    <dl class="hc-chip-definitions">
+        {% for chip in quickChips %}
+            <dt>{{ chip.label }}</dt>
+            <dd>{{ chipDefinitions[chip.key] }}</dd>
+        {% endfor %}
+    </dl>
+{% endset %}
+
+{% set filterChips = [] %}
+{% if plugin %}
+    {% set filterChips = filterChips|merge([{ key: 'plugin', label: 'Raised in: {value}'|t('hiccup', { value: pluginLabel }) }]) %}
+{% endif %}
+{% if where %}
+    {% set whereLabel = { site: 'Front end'|t('hiccup'), cp: 'Control panel'|t('hiccup') }[where] %}
+    {% set filterChips = filterChips|merge([{ key: 'where', label: 'Where: {value}'|t('hiccup', { value: whereLabel }) }]) %}
+{% endif %}
+{% if githubIssue %}
+    {% set issueLabel = { has: 'Has an issue'|t('hiccup'), none: 'No issue'|t('hiccup') }[githubIssue] %}
+    {% set filterChips = filterChips|merge([{ key: 'githubIssue', label: 'GitHub issue: {value}'|t('hiccup', { value: issueLabel }) }]) %}
+{% endif %}
+{% set panelFilterCount = filterChips|length + (hideBots ? 1 : 0) %}
+{% if filterUser %}
+    {% set filterChips = filterChips|merge([{ key: userParam, label: 'User: {name}'|t('hiccup', { name: filterUser.name }) }]) %}
+{% endif %}
+
+{% set pageUrl = cpUrl('hiccup/' ~ tab, filters|merge(page > 1 ? { page: page } : {})) %}
+{% set firstRow = total ? (page - 1) * perPage + 1 : 0 %}
+{% set lastRow = min(page * perPage, total) %}
+{% set pageCount = max(1, (total / perPage)|round(0, 'ceil')) %}
+{% set showReasons = 'attention' in quick %}
+{% set bulk = canManage and errors is not empty %}
+
+{% block content %}
+    <form class="hc-toolbar" method="get" action="{{ cpUrl('hiccup/' ~ tab) }}" id="hc-filters" role="search">
+        <div class="hc-toolbar-row">
+            <div class="hc-search texticon has-filter-btn">
+                <span class="texticon-icon search icon" aria-hidden="true"></span>
+                <label class="visually-hidden" for="hc-search">{{ 'Search'|t('app') }}</label>
+                {{ forms.text({
+                    id: 'hc-search',
+                    type: 'search',
+                    name: 'search',
+                    value: search,
+                    placeholder: 'Search class, message or file'|t('hiccup'),
+                    class: 'fullwidth',
+                }) }}
+                {% set filtersLabel = panelFilterCount == 0
+                    ? 'Filter results'|t('app')
+                    : 'Filter results, {count} active'|t('hiccup', { count: panelFilterCount }) %}
+                {{ tag('button', {
+                    type: 'button',
+                    id: 'hc-filters-button',
+                    class: ['filter-btn', 'hidden', panelFilterCount ? 'active' : null]|filter,
+                    title: filtersLabel,
+                    aria: { label: filtersLabel, controls: 'hc-filter-panel', expanded: 'false' },
+                    data: { 'hc-filters-button': true, 'hc-js-only': true },
+                }) }}
+            </div>
+            {% if sort != 'lastSeen' %}
+                {{ hiddenInput('sort', sort, { disabled: true, data: { 'hc-sort-input': true } }) }}
+            {% endif %}
+            {% for key in quick %}
+                {{ hiddenInput(key, 1) }}
+            {% endfor %}
+            {% if site %}
+                {{ hiddenInput(siteParam, site.handle) }}
+            {% endif %}
+            {% if filterUser %}
+                {{ hiddenInput(userParam, filterUser.id) }}
+            {% endif %}
+            {{ disclosureMenu(sortLabels|map((label, value) => {
+                label: label,
+                url: cpUrl('hiccup/' ~ tab, filters|filter((filterValue, key) => key != 'sort')|merge(value != 'lastSeen' ? { sort: value } : {})),
+                selected: value == sort,
+            })|values, {
+                id: 'hc-sort-menu',
+                buttonLabel: 'Sort: {order}'|t('hiccup', { order: sortLabels[sort] }),
+                buttonAttributes: {
+                    id: 'hc-sort-button',
+                    class: ['hidden'],
+                    data: { 'hc-js-only': true },
+                },
+            }) }}
+        </div>
+
+        <div class="hc-filter-panel" id="hc-filter-panel" role="group" aria-label="{{ 'Filters'|t('hiccup') }}" data-hc-filter-panel>
+            <p class="hc-filter-hint light" id="hc-filter-hint" data-hc-filter-hint>{{ 'Filters apply when you close this panel.'|t('hiccup') }}</p>
+            <div class="hc-filter-fields">
+                <div class="hc-filter-sort" data-hc-sort-fallback>
+                    <label for="hc-sort">{{ 'Sort by'|t('hiccup') }}</label>
+                    {{ forms.select({
+                        id: 'hc-sort',
+                        name: 'sort',
+                        value: sort,
+                        options: sortLabels|map((label, value) => { value: value, label: label })|values,
+                        inputAttributes: { form: 'hc-filters' },
+                    }) }}
+                </div>
+                <label for="hc-plugin">{{ 'Raised in'|t('hiccup') }}</label>
+                {{ forms.select({
+                    id: 'hc-plugin',
+                    name: 'plugin',
+                    value: plugin ?? '',
+                    options: [{ value: '', label: 'Everywhere ({count})'|t('hiccup', { count: tabCounts[tab] ?? 0 }) }]|merge(
+                        pluginOptions|map(option => { value: option.value, label: option.label ~ ' (' ~ option.count ~ ')' })
+                    ),
+                    inputAttributes: { form: 'hc-filters' },
+                }) }}
+                <label for="hc-where">{{ 'Where'|t('hiccup') }}</label>
+                {{ forms.select({
+                    id: 'hc-where',
+                    name: 'where',
+                    value: where ?? '',
+                    options: [
+                        { value: '', label: 'Anywhere ({count})'|t('hiccup', { count: tabCounts[tab] ?? 0 }) },
+                        { value: 'site', label: 'Front end ({count})'|t('hiccup', { count: whereFacets.site }) },
+                        { value: 'cp', label: 'Control panel ({count})'|t('hiccup', { count: whereFacets.cp }) },
+                    ],
+                    inputAttributes: { form: 'hc-filters' },
+                }) }}
+                {% if showIssueFilter %}
+                    <label for="hc-github-issue">{{ 'GitHub issue'|t('hiccup') }}</label>
+                    {{ forms.select({
+                        id: 'hc-github-issue',
+                        name: 'githubIssue',
+                        value: githubIssue ?? '',
+                        options: [
+                            { value: '', label: 'Any ({count})'|t('hiccup', { count: tabCounts[tab] ?? 0 }) },
+                            { value: 'has', label: 'Has an issue ({count})'|t('hiccup', { count: issueFacets.has }) },
+                            { value: 'none', label: 'No issue ({count})'|t('hiccup', { count: issueFacets.none }) },
+                        ],
+                        inputAttributes: { form: 'hc-filters' },
+                    }) }}
+                {% endif %}
+                <div class="hc-filter-check">
+                    {{ forms.checkbox({
+                        id: 'hc-hide-bots',
+                        name: 'hideBots',
+                        value: 1,
+                        checked: hideBots,
+                        label: 'Hide bot-only errors'|t('hiccup'),
+                        inputAttributes: { form: 'hc-filters' },
+                    }) }}
+                </div>
+            </div>
+            <div class="hc-filter-apply">
+                <button type="submit" class="btn" form="hc-filters">{{ 'Apply'|t('hiccup') }}</button>
+            </div>
+        </div>
+        <div class="visually-hidden" aria-live="polite" data-hc-search-status></div>
+    </form>
+    <noscript>
+        <style>
+            .hc-toolbar .hc-filter-panel {
+                display: block;
+            }
+            .hc-toolbar .hc-filter-sort {
+                display: contents;
+            }
+        </style>
+    </noscript>
+
+    {% set filtered = search or plugin or hideBots or where or githubIssue or filterUser or quick|filter(key => key != 'attention') is not empty %}
+    {% if 'attention' in quick %}
+        {% set emptyMessage = 'Nothing needs attention right now.'|t('hiccup') %}
+    {% elseif tab == 'unresolved' %}
+        {% set emptyMessage = 'No unresolved errors. Nothing needs looking at.'|t('hiccup') %}
+    {% else %}
+        {% set emptyMessage = 'No errors here.'|t('hiccup') %}
+    {% endif %}
+    {% if errors is not empty %}
+        {% set announcement = {
+            unresolved: '{shown, number} of {total, plural, =1{# unresolved error} other{# unresolved errors}}',
+            snoozed: '{shown, number} of {total, plural, =1{# snoozed error} other{# snoozed errors}}',
+            resolved: '{shown, number} of {total, plural, =1{# resolved error} other{# resolved errors}}',
+            all: '{shown, number} of {total, plural, =1{# error} other{# errors}}',
+        }[tab]|t('hiccup', { shown: errors|length, total: total }) %}
+    {% else %}
+        {% set announcement = filtered ? 'No errors match.'|t('hiccup') : emptyMessage %}
+    {% endif %}
+
+    <div id="hc-results" data-hc-results data-hc-announce="{{ announcement }}">
+    {% if errors is not empty %}
+        <form method="post" id="hc-bulk-form">
+            {{ csrfInput() }}
+            {{ actionInput('hiccup/errors/bulk') }}
+            {{ redirectInput(pageUrl) }}
+            {{ hiddenInput('tab', tab) }}
+            {{ hiddenInput('search', search) }}
+            {{ hiddenInput('plugin', plugin ?? '') }}
+            {{ hiddenInput('hideBots', hideBots ? 1 : '') }}
+            {{ hiddenInput('where', where ?? '') }}
+            {{ hiddenInput('githubIssue', githubIssue ?? '') }}
+            {% for key in quick %}
+                {{ hiddenInput(key, 1) }}
+            {% endfor %}
+            {{ hiddenInput(siteParam, site ? site.handle : '') }}
+            {{ hiddenInput(userParam, filterUser ? filterUser.id : '') }}
+            {{ hiddenInput('all', '', { id: 'hc-bulk-all', disabled: true }) }}
+            {% if bulk %}
+                <div class="visually-hidden" id="hc-bulk-status" aria-live="polite" data-hc-bulk-status></div>
+            {% endif %}
+    {% endif %}
+
+    <div class="hc-band" id="hc-band" data-hc-band>
+        <div class="hc-quick">
+            <nav class="hc-quick-nav" aria-label="{{ 'Quick filters'|t('hiccup') }}">
+                <ul class="hc-quick-list" role="list">
+                    {% for chip in quickChips %}
+                        {% set chipTab = chip.key == 'attention' and not chip.on and tab in ['snoozed', 'resolved'] ? 'unresolved' : tab %}
+                        {% set chipFilters = chip.on
+                            ? filters|filter((value, key) => key != chip.key)
+                            : filters|merge({ (chip.key): 1 }) %}
+                        <li>
+                            {{ tag('a', {
+                                class: ['hc-quick-chip', chip.on ? 'hc-quick-chip--on' : null]|filter,
+                                href: cpUrl('hiccup/' ~ chipTab, chipFilters),
+                                aria: { current: chip.on ? 'true' : false },
+                                data: { 'hc-quick-chip': chip.key },
+                                html: (chip.on ? tag('span', { class: 'hc-quick-chip-icon', 'aria-hidden': 'true', html: iconSvg('check') }) : '') ~ chip.label|e,
+                            }) }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+            <div class="info">{{ definitionList }}</div>
+            {% if filterChips is not empty %}
+                <div class="hc-filter-chips">
+                    <ul class="hc-filter-chip-list" role="list" aria-label="{{ 'Active filters'|t('hiccup') }}">
+                        {% for chip in filterChips %}
+                            <li>
+                                <a class="hc-filter-chip" href="{{ cpUrl('hiccup/' ~ tab, filters|filter((value, key) => key != chip.key)) }}" data-hc-filter-chip="{{ chip.key }}">
+                                    <span class="visually-hidden">{{ 'Remove filter'|t('hiccup') }} </span>
+                                    {{- chip.label -}}
+                                    {{ tag('span', { class: 'hc-filter-chip-icon', 'aria-hidden': 'true', html: iconSvg('xmark') }) }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <a class="hc-filter-clear" href="{{ cpUrl('hiccup/' ~ tab, filters|filter((value, key) => key not in ['plugin', 'where', 'githubIssue', userParam])) }}" data-hc-filter-clear>{{ 'Clear all'|t('hiccup') }}</a>
+                </div>
+            {% endif %}
+            <noscript data-hc-definitions>{{ definitionList }}</noscript>
+        </div>
+
+        {% if bulk %}
+            {% set matchingLabel = 'All {count} that match are selected'|t('hiccup', { count: total|number }) %}
+            {% set summary = [tabLabels[tab]]
+                |merge(quickChips|filter(chip => chip.on)|map(chip => chip.label))
+                |merge(filterChips|map(chip => chip.label))
+                |merge(search ? ['Search: “{search}”'|t('hiccup', { search: search })] : []) %}
+            <div class="hc-bulk" id="hc-bulk-bar" role="group" aria-label="{{ 'Bulk actions'|t('hiccup') }}"
+                data-hc-selected-label="{{ '{count} selected'|t('hiccup', { count: '__COUNT__' }) }}"
+                data-hc-matching-label="{{ matchingLabel }}"
+                data-hc-cleared-label="{{ 'Selection cleared.'|t('hiccup') }}">
+                <span class="hc-bulk-count" id="hc-bulk-count" data-hc-reserve="{{ matchingLabel }}"></span>
+                <button type="submit" class="btn" name="bulkAction" value="resolve">{{ 'Resolve'|t('hiccup') }}</button>
+                <button type="button" class="btn menubtn" aria-controls="hc-bulk-snooze-menu" data-disclosure-trigger data-hc-bulk-button>{{ 'Snooze'|t('hiccup') }}</button>
+                <div id="hc-bulk-snooze-menu" class="menu menu--disclosure">
+                    <ul>
+                        {% for hours, length in { 24: '24 hours'|t('hiccup'), 168: '7 days'|t('hiccup') } %}
+                            <li>
+                                <button type="button" class="menu-item formsubmit" data-params="{{ { bulkAction: 'snooze', hours: hours }|json_encode }}">{{ 'Snooze for {length}'|t('hiccup', { length: length }) }}</button>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% if tab in ['resolved', 'snoozed'] %}
+                    <button type="submit" class="btn" name="bulkAction" value="unresolve">{{ 'Reopen'|t('hiccup') }}</button>
+                {% endif %}
+                <button type="submit" class="btn caution" name="bulkAction" value="delete" data-hc-confirm="{{ 'Delete the selected errors? Their counts, users and history go with them.'|t('hiccup') }}">{{ 'Delete'|t('app') }}</button>
+                {% if total > errors|length %}
+                    <button type="button" class="btn hc-bulk-off" id="hc-select-matching" aria-pressed="false"
+                        data-hc-confirm="{{ 'Select all {count} errors that match {filters}? Bulk actions then change every one of them, not only this page.'|t('hiccup', { count: total|number, filters: summary|join(', ') }) }}">
+                        {{ 'Select all {count} that match'|t('hiccup', { count: total|number }) }}
+                    </button>
+                    {% if total > bulkLimit %}
+                        <span class="light hc-bulk-off" id="hc-cap-note">
+                            {{ 'Only the first {limit} change per request.'|t('hiccup', { limit: bulkLimit|number }) }}
+                        </span>
+                    {% endif %}
+                {% endif %}
+                <button type="button" class="btn hc-bulk-off" id="hc-bulk-clear" data-hc-bulk-clear>{{ 'Clear selection'|t('hiccup') }}</button>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if site %}
+        <p class="hc-site-note light" data-hc-site-note>{{ 'Console, queue and log errors are only listed under All sites. Each row’s counts cover every site, not only this one.'|t('hiccup') }}</p>
+    {% endif %}
+
+    {% if errors is empty %}
+        <div class="zilch">
+            <p>
+                {% if filtered %}
+                    {{ 'No errors match these filters.'|t('hiccup') }}
+                    <a href="{{ cpUrl('hiccup/' ~ tab, (sort != 'lastSeen' ? { sort: sort } : {})|merge(site ? { (siteParam): site.handle } : {})) }}" data-hc-clear-all>{{ 'Clear search and filters'|t('hiccup') }}</a>
+                {% else %}
+                    {{ emptyMessage }}
+                {% endif %}
+            </p>
+        </div>
+    {% else %}
+            <div class="tableview hc-tableview">
+                <table class="data fullwidth hc-inbox-table" id="hc-inbox-table">
+                    <thead>
+                        <tr>
+                            {% if bulk %}
+                                <th scope="col" class="checkbox-cell">
+                                    <input type="checkbox" id="hc-select-page" aria-label="{{ 'Select all errors on this page'|t('hiccup') }}">
+                                </th>
+                            {% endif %}
+                            <th scope="col">{{ 'Error'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Impact'|t('hiccup') }}</th>
+                            <th scope="col" class="hc-trend">
+                                {{- 'Last {count, number} days'|t('hiccup', { count: trendDays }) }}
+                                <span class="info">
+                                    {{- 'Occurrences on each of the last {count, number} UTC days, as on the error page chart. Each row is scaled to its own busiest day.'|t('hiccup', { count: trendDays }) -}}
+                                    {{- site ? ' ' ~ 'Daily counts are not kept per site, so these cover every site.'|t('hiccup') -}}
+                                </span>
+                            </th>
+                            <th scope="col" class="hc-num">{{ 'Occurrences'|t('hiccup') }}</th>
+                            <th scope="col" class="hc-num">{{ 'Last seen'|t('hiccup') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for error in errors %}
+                            <tr data-hc-row="{{ error.id }}">
+                                {% if bulk %}
+                                    <td class="checkbox-cell">
+                                        <input type="checkbox" class="hc-select" name="ids[]" value="{{ error.id }}" aria-label="{{ 'Select {name}'|t('hiccup', { name: error.heading }) }}">
+                                    </td>
+                                {% endif %}
+                                <td class="hc-error-cell">
+                                    <a class="hc-row-link" href="{{ cpUrl('hiccup/errors/' ~ error.id, site ? { (siteParam): site.handle } : {}) }}" data-hc-row-link><strong>{{ error.heading }}</strong></a>
+                                    {% if error.statusCode %}<span class="hc-chip">{{ error.statusCode }}</span>{% endif %}
+                                    {% if error.status == 'snoozed' %}
+                                        {% if tab != 'snoozed' %}
+                                            <span class="hc-chip" data-hc-snoozed-chip>{{ 'Snoozed'|t('hiccup') }}</span>
+                                        {% endif %}
+                                    {% elseif error.reopened %}
+                                        <span class="hc-chip hc-chip--reopened">{{ 'Reopened'|t('hiccup') }}</span>
+                                    {% elseif error.isNew %}
+                                        <span class="hc-chip hc-chip--new">{{ 'New'|t('hiccup') }}</span>
+                                    {% endif %}
+                                    {% if error.issueNumber %}
+                                        {% set issueClosed = error.issueState == 'closed' %}
+                                        {% set issueName = {
+                                            open: 'GitHub issue #{number} (open)',
+                                            closed: 'GitHub issue #{number} (closed)',
+                                        }[error.issueState] ?? 'GitHub issue #{number}' %}
+                                        {% set issueChip %}
+                                            {{- tag('span', { class: 'hc-chip-icon', 'aria-hidden': 'true', html: iconSvg('@app/icons/brands/github.svg') }) -}}
+                                            <span aria-hidden="true">{{ issueClosed ? '#{number} closed'|t('hiccup', { number: error.issueNumber }) : '#' ~ error.issueNumber }}</span>
+                                            <span class="visually-hidden">{{ issueName|t('hiccup', { number: error.issueNumber }) }}{{ error.issueLink ? ' ' ~ '(opens in a new tab)'|t('hiccup') }}</span>
+                                        {%- endset %}
+                                        {{ tag(error.issueLink ? 'a' : 'span', {
+                                            class: ['hc-chip', 'hc-chip--issue', issueClosed ? 'hc-chip--issue-closed' : null]|filter,
+                                            href: error.issueLink ?: null,
+                                            target: error.issueLink ? '_blank' : null,
+                                            rel: error.issueLink ? 'noopener noreferrer' : null,
+                                            html: issueChip,
+                                        }) }}
+                                    {% endif %}
+                                    <div class="hc-row-line light" data-hc-row-line title="{{ error.rowLine.text }}">
+                                        <div class="hc-row-line-body">
+                                            <span class="hc-row-line-lead">
+                                                {{- error.rowLine.class }} · <span class="visually-hidden">{{ 'Raised in'|t('hiccup') }} </span>
+                                                {{- tag('strong', { class: 'hc-row-line-owner', text: error.rowLine.owner }) -}}
+                                            </span>
+                                            {%- if error.rowLine.base -%}
+                                                <span class="hc-row-line-tail">
+                                                    {{- tag('span', { class: 'hc-row-line-sep', text: ' · ' ~ (error.rowLine.thrown ? error.rowLine.thrown ~ ' ') }) -}}
+                                                    {%- if error.rowLine.dir %}<span class="{{ ['hc-row-line-dir', error.rowLine.dir|length <= 4 ? 'hc-row-line-dir--short']|filter|join(' ') }}"><bdi>{{ error.rowLine.dir }}</bdi></span>{% endif -%}
+                                                    {{- tag('span', { class: 'hc-row-line-base', text: error.rowLine.base }) -}}
+                                                </span>
+                                            {%- endif -%}
+                                        </div>
+                                    </div>
+                                    {% set rowReasons = showReasons ? error.reasons : [] %}
+                                    {% if rowReasons is not empty %}
+                                        <p class="hc-reasons" data-hc-reasons>
+                                            <span class="visually-hidden">{{ 'Needs attention:'|t('hiccup') }} </span>
+                                            {%- for reason in rowReasons -%}
+                                                {%- if not loop.first %}<span aria-hidden="true"> · </span><span class="visually-hidden">, </span>{% endif -%}
+                                                <span data-hc-reason="{{ reason.rule }}">
+                                                    {%- if reason.rule == 'reopened' -%}
+                                                        {{ 'Reopened {time}'|t('hiccup', { time: time.relative(reason.at) })|raw }}
+                                                    {%- elseif reason.rule == 'rising' -%}
+                                                        {{ 'Rising: {previous} → {last} in 24 h'|t('hiccup', { previous: reason.previous|number, last: reason.last|number }) }}
+                                                    {%- elseif reason.rule == 'users' -%}
+                                                        {{ 'Affects signed-in users'|t('hiccup') }}
+                                                    {%- elseif reason.rule == 'new' -%}
+                                                        {{ 'New'|t('hiccup') }}
+                                                    {%- endif -%}
+                                                </span>
+                                            {%- endfor -%}
+                                        </p>
+                                    {% endif %}
+                                </td>
+                                <td data-hc-impact>
+                                    {% if error.impact.users %}
+                                        <strong>{{ error.impact.lead }}</strong>
+                                    {% else %}
+                                        <span>{{ error.impact.lead }}</span>
+                                    {% endif %}
+                                    {% if error.impact.mix is not empty %}
+                                        <div class="light hc-visitor-mix" data-hc-visitor-mix="{{ error.id }}">
+                                            {%- for part in error.impact.mix -%}
+                                                <span data-hc-visitor-part="{{ part.kind }}"{% if part.note %} title="{{ part.note|capitalize }}"{% endif %}>
+                                                    {{- part.count|number }} {{ part.label -}}
+                                                    {%- if loop.last %}<span class="hc-visitor-noun"> {{ part.noun }}</span>{% else %}<span class="visually-hidden"> {{ part.noun }}</span>{% endif -%}
+                                                    {%- if part.note %}<span class="visually-hidden">, {{ part.note }}</span>{% endif -%}
+                                                    {%- if not loop.last %}<span class="visually-hidden">,</span>{% endif -%}
+                                                </span>
+                                                {%- if not loop.last %} {% endif -%}
+                                            {%- endfor -%}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td class="hc-trend" data-hc-trend>
+                                    <svg class="hc-trend-strip" role="img" aria-label="{{ error.trend.label }}" width="{{ error.trend.width }}" height="{{ error.trend.height }}" viewBox="0 0 {{ error.trend.width }} {{ error.trend.height }}" focusable="false">
+                                        {%- for bar in error.trend.bars %}<rect class="{{ bar.empty ? 'hc-trend-bar hc-trend-bar--empty' : 'hc-trend-bar' }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.width }}" height="{{ bar.height }}"/>{% endfor -%}
+                                    </svg>
+                                </td>
+                                <td class="hc-num" data-hc-occurrences>
+                                    <strong>{{ error.count|number }}</strong>
+                                    {% if not error.young %}
+                                        <div class="light">{{ '{count, number} in 30 days'|t('hiccup', { count: error.last30 }) }}</div>
+                                    {% elseif not error.seenOnce %}
+                                        <div class="light hc-first-seen">{{ 'First seen {time}'|t('hiccup', { time: time.relative(error.firstSeen) })|raw }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="hc-num" data-hc-last-seen>{{ time.relative(error.lastSeen, true) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+
+        {% if bulk %}
+            <button type="button" class="hidden" id="hc-row-snooze-button" tabindex="-1" aria-label="{{ 'Snooze'|t('hiccup') }}" aria-controls="hc-row-snooze-menu" data-hc-row-snooze></button>
+            <div id="hc-row-snooze-menu" class="menu menu--disclosure">
+                <ul>
+                    {% for hours, length in { 24: '24 hours'|t('hiccup'), 168: '7 days'|t('hiccup') } %}
+                        <li>
+                            <button type="button" class="menu-item" data-hc-row-snooze-hours="{{ hours }}">{{ 'Snooze for {length}'|t('hiccup', { length: length }) }}</button>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <div class="hc-footer">
+            <span class="light">
+                {{ '{first} to {last} of {total} {tab}'|t('hiccup', {
+                    first: firstRow|number,
+                    last: lastRow|number,
+                    total: total|number,
+                    tab: tabLabels[tab]|lower,
+                }) }}
+            </span>
+            <button type="button" class="hc-text-btn hc-shortcuts-btn" data-hc-inbox-shortcuts aria-haspopup="dialog" hidden>{{ 'Keyboard shortcuts'|t('hiccup') }}</button>
+            {% if pageCount > 1 %}
+                <nav class="flex" aria-label="{{ 'Pages'|t('hiccup') }}">
+                    {% if page > 1 %}
+                        <a class="btn" href="{{ cpUrl('hiccup/' ~ tab, filters|merge({ page: page - 1 })) }}">{{ 'Previous'|t('hiccup') }}</a>
+                    {% endif %}
+                    {% if page < pageCount %}
+                        <a class="btn" href="{{ cpUrl('hiccup/' ~ tab, filters|merge({ page: page + 1 })) }}">{{ 'Next'|t('hiccup') }}</a>
+                    {% endif %}
+                </nav>
+            {% endif %}
+        </div>
+    {% endif %}
+    </div>
+{% endblock %}

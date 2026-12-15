@@ -1,0 +1,9 @@
+{%- set headingTag = level in [3, 4] ? 'h' ~ level : 'h2' -%}
+<div class="hc-section-head">
+    {% tag headingTag with { id: id, class: 'hc-section-title' } %}
+        {%- if icon ?? null %}
+        <span class="hc-section-icon" aria-hidden="true">{{ iconSvg(icon) }}</span>
+        {%- endif %}
+        <span>{{ title }}</span>
+    {% endtag %}
+</div>

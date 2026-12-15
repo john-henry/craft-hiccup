@@ -1,0 +1,922 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% if not allowed %}
+    <p class="warning has-icon" data-hc-erase-denied>
+        <span class="icon" aria-hidden="true"></span>
+        <span class="visually-hidden">{{ 'Warning:'|t('app') }} </span>
+        <span>{{ 'You don’t have permission to manage the personal data Hiccup holds. This utility is for admins who also have the “Resolve, snooze and delete errors” permission.'|t('hiccup') }}</span>
+    </p>
+{% else %}
+    {% do view.registerAssetBundle('johnhenry\\hiccup\\assets\\HiccupAsset') %}
+    <div class="hc-erase" data-hc-erase>
+        <div class="hc-erase-prose">
+            <p><strong>{{ 'Find and remove personal information retained by Hiccup.'|t('hiccup') }}</strong> {{ 'This utility does not change Craft accounts, entries, orders or other plugin data.'|t('hiccup') }}</p>
+            <p>{{ 'Hiccup automatically removes linked diagnostic data when a Craft user is deleted. Use this utility to remove any remaining personal data associated with deleted users, or to find information recorded against a specific email address.'|t('hiccup') }}</p>
+        </div>
+
+        <button type="button" class="fieldtoggle" data-target="hc-erase-about">{{ 'How data removal works'|t('hiccup') }}</button>
+        <div id="hc-erase-about" class="hc-erase-prose hc-erase-about hidden" data-hc-erase-about>
+            <p><strong>{{ 'When a user is deleted.'|t('hiccup') }}</strong> {{ 'Deleting a user in Craft, to the trash or for good, removes their user associations and erases their retained occurrence details, and lowers each issue’s count of affected users by one. The diagnostic records stay, with their totals.'|t('hiccup') }}</p>
+            <p><strong>{{ 'Deleted users.'|t('hiccup') }}</strong> {{ 'If that didn’t happen, for example because Hiccup was disabled at the time, the data is listed below as remaining data. Erasing it does what deleting the user would have done.'|t('hiccup') }}</p>
+            <p><strong>{{ 'When someone wasn’t signed in.'|t('hiccup') }}</strong> {{ 'Hiccup can’t tie a visitor to an account when they weren’t signed in, so anything they sent, such as an email address typed into a form, stays with the occurrence. A search by email address finds it.'|t('hiccup') }}</p>
+            <p><strong>{{ 'Searching by email.'|t('hiccup') }}</strong> {{ 'The search matches the whole address in any case, including where it was encoded in a link. It won’t find a person by name, phone number or an address they’ve since changed. The address you search for is not stored or logged.'|t('hiccup') }}</p>
+            <p><strong>{{ 'The terms used here.'|t('hiccup') }}</strong></p>
+            <ul data-hc-erase-terms>
+                <li><strong>{{ 'Associated issues'|t('hiccup') }}</strong>: {{ 'the issues Hiccup has recorded a user against.'|t('hiccup') }}</li>
+                <li><strong>{{ 'User associations'|t('hiccup') }}</strong>: {{ 'the links between a user and those issues. Erasing removes them, and each issue’s count of affected users goes down by one.'|t('hiccup') }}</li>
+                <li><strong>{{ 'Retained occurrence details'|t('hiccup') }}</strong>: {{ 'stored records of single requests, with any request details. Erasing deletes them in full, not anonymised.'|t('hiccup') }}</li>
+                <li><strong>{{ 'Diagnostic records'|t('hiccup') }}</strong>: {{ 'the issues themselves, with their totals, latest message and URL. They stay. Where one holds an address you erase, that field is redacted.'|t('hiccup') }}</li>
+            </ul>
+            <p><strong>{{ 'What this can’t reach.'|t('hiccup') }}</strong> {{ 'Hiccup can only remove what it keeps itself. This utility doesn’t reach:'|t('hiccup') }}</p>
+            <ul>
+                <li>{{ 'copies made earlier, such as text copied with Copy for AI or Copy as cURL, and database backups'|t('hiccup') }}</li>
+                <li>{{ 'application logs, such as Craft’s own logs and the debug toolbar’s records'|t('hiccup') }}</li>
+                <li>{{ 'data already sent through optional integrations: alert emails, Slack messages, GitHub issues and MCP clients'|t('hiccup') }}</li>
+            </ul>
+        </div>
+
+        <hr>
+
+        <section class="hc-erase-section" aria-labelledby="hc-leftovers-heading" data-hc-leftovers-section>
+            <h2 id="hc-leftovers-heading">{{ 'Remaining data from deleted users'|t('hiccup') }}</h2>
+
+            {% if leftovers is null %}
+                <p class="error" data-hc-leftovers-error>{{ 'Could not check for remaining data. Check the logs.'|t('hiccup') }}</p>
+            {% elseif leftovers.total == 0 %}
+                <p class="hc-erase-prose" data-hc-leftovers-none><strong>{{ 'No remaining data found.'|t('hiccup') }}</strong></p>
+            {% else %}
+                {% set listed = leftovers.users|length %}
+                {% set more = leftovers.total - listed %}
+                {% set trashedCount = leftovers.users|filter(u => u.trashed)|length %}
+                {% set ids = leftovers.users|column('id') %}
+                {% set counts = {
+                    users: leftovers.total,
+                    listed: listed,
+                    errors: leftovers.errors,
+                    occurrences: leftovers.occurrences,
+                } %}
+
+                <p class="hc-erase-prose" data-hc-leftovers-summary>
+                    <strong>{{ '{users, plural, =1{# deleted user has} other{# deleted users have}} remaining Hiccup data.'|t('hiccup', counts) }}</strong>
+                    {% if more > 0 %}
+                        {{ 'The {listed, number} listed below have {errors, plural, =1{# associated issue} other{# associated issues}} and {occurrences, plural, =1{# retained occurrence record} other{# retained occurrence records}}.'|t('hiccup', counts) }}
+                    {% else %}
+                        {{ '{users, plural, =1{They have} other{Between them they have}} {errors, plural, =1{# associated issue} other{# associated issues}} and {occurrences, plural, =1{# retained occurrence record} other{# retained occurrence records}}.'|t('hiccup', counts) }}
+                    {% endif %}
+                    {{ 'Remaining data can be left when an account was deleted while Hiccup was disabled, or when an earlier clean-up did not complete.'|t('hiccup') }}
+                </p>
+
+                <table class="data fullwidth" aria-labelledby="hc-leftovers-heading" data-hc-leftovers-table>
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'User ID'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Account status'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Associated issues'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Retained occurrence details'|t('hiccup') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in leftovers.users %}
+                            <tr data-hc-leftover="{{ user.id }}">
+                                <th scope="row">{{ user.id }}</th>
+                                <td>
+                                    {%- if user.trashed -%}
+                                        <span class="status off"></span>{{ 'In the trash'|t('hiccup') }}
+                                    {%- else -%}
+                                        <span class="status disabled"></span>{{ 'Deleted'|t('hiccup') }}
+                                    {%- endif -%}
+                                    {%- if user.pending %} <span class="light">({{ 'earlier erase did not finish'|t('hiccup') }})</span>{% endif -%}
+                                </td>
+                                <td>{{ user.errors|number }}</td>
+                                <td>{{ user.occurrences|number }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <p class="light smalltext hc-erase-prose" data-hc-leftovers-key>{{ 'User associations are removed from issues. The issues themselves are retained. Retained occurrence details are stored records of single requests, and are erased in full.'|t('hiccup') }}</p>
+
+                {% if more > 0 %}
+                    <p class="hc-erase-prose" data-hc-leftovers-more>{{ 'And {count, number} more, erased along with these.'|t('hiccup', {count: more}) }}</p>
+                {% endif %}
+
+                {% if trashedCount > 0 %}
+                    <p class="warning has-icon hc-erase-prose" data-hc-leftovers-trashed>
+                        <span class="icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">{{ 'Warning:'|t('app') }} </span>
+                        <span>{{ '{count, plural, =1{One account is} other{# accounts are}} in the trash and may still be restored. Erasing their Hiccup history is permanent: it won’t come back if the account is restored later.'|t('hiccup', {count: trashedCount}) }}</span>
+                    </p>
+                {% endif %}
+
+                <form method="post" accept-charset="UTF-8" data-hc-leftovers>
+                    {{ actionInput('hiccup/erase/clean-up') }}
+                    {{ csrfInput() }}
+                    {{ redirectInput('utilities/' ~ utilityId) }}
+
+                    <div class="buttons">
+                        <button type="submit" class="btn caution" data-hc-cleanup>{{ 'Erase remaining data'|t('hiccup') }}</button>
+                    </div>
+                </form>
+
+                <template data-hc-confirm="cleanup">
+                    <p>
+                        {{ 'This erases what Hiccup holds for {users, plural, =1{one deleted user} other{# deleted users}}.'|t('hiccup', counts) }}
+                        {{ (more > 0 ? 'User IDs: {ids} and {count, number} more.' : 'User IDs: {ids}.')|t('hiccup', {ids: ids|join(', '), count: more}) }}
+                    </p>
+                    <ul class="hc-erase-points" data-hc-confirm-points>
+                        {% if more > 0 %}
+                            <li>{{ 'Remove the users’ associations with their issues. The {listed, number} listed are associated with {errors, plural, =1{# issue} other{# issues}}.'|t('hiccup', counts) }}</li>
+                            <li>{{ 'Permanently erase their retained occurrence records. The {listed, number} listed have {occurrences, plural, =1{# record} other{# records}}.'|t('hiccup', counts) }}</li>
+                        {% else %}
+                            <li>{{ '{users, plural, =1{Remove the user’s association} other{Remove the users’ associations}} with {errors, plural, =1{# issue} other{# issues}}.'|t('hiccup', counts) }}</li>
+                            <li>{{ 'Permanently erase {occurrences, plural, =1{# retained occurrence record} other{# retained occurrence records}}.'|t('hiccup', counts) }}</li>
+                        {% endif %}
+                        {% if trashedCount > 0 %}
+                            <li data-hc-confirm-accounts>{{ 'Preserve the underlying Craft user accounts: an account in the trash stays there.'|t('hiccup') }}</li>
+                        {% endif %}
+                        <li>{{ 'Preserve unrelated diagnostic records.'|t('hiccup') }}</li>
+                    </ul>
+                    <p>{{ 'These records are removed outright, not anonymised, and each issue’s count of affected users goes down by one. The issues themselves stay, with their totals. Their latest message and URL aren’t changed: search by email address to find an address in those.'|t('hiccup') }}</p>
+                    {% if trashedCount > 0 %}
+                        <p data-hc-confirm-trashed>{{ '{count, plural, =1{One account is} other{# accounts are}} in the trash and may still be restored. Erasing their Hiccup history is permanent: it won’t come back if the account is restored later.'|t('hiccup', {count: trashedCount}) }}</p>
+                    {% endif %}
+                    <p class="hc-erase-strong">{{ 'This action cannot be undone.'|t('hiccup') }}</p>
+                </template>
+            {% endif %}
+        </section>
+
+        <hr>
+
+        <section class="hc-erase-section" aria-labelledby="hc-find-heading" data-hc-find-section>
+            <h2 id="hc-find-heading">{{ 'Find personal data by email'|t('hiccup') }}</h2>
+            <p class="hc-erase-prose">{{ 'Find what Hiccup recorded against an email address: while someone wasn’t signed in, before they had an account, or by a user who still exists.'|t('hiccup') }}</p>
+
+            <div class="hc-erase-field">
+                {{ forms.textField({
+                    label: 'Email address'|t('hiccup'),
+                    id: 'hc-erase-address',
+                    name: 'hc-erase-address',
+                    type: 'text',
+                    inputmode: 'email',
+                    autocomplete: 'off',
+                    autocorrect: false,
+                    autocapitalize: false,
+                    inputAttributes: {
+                        spellcheck: 'false',
+                        data: {
+                            'lpignore': 'true',
+                            '1p-ignore': true,
+                            'bwignore': true,
+                        },
+                    },
+                    instructions: 'Searching does not erase any data. The address is not stored or logged.'|t('hiccup'),
+                    instructionsPosition: 'after',
+                }) }}
+            </div>
+
+            <div class="buttons">
+                <button type="button" class="btn submit" data-hc-erase-find>{{ 'Find matching data'|t('hiccup') }}</button>
+            </div>
+
+            <div id="hc-erase-result" class="hc-erase-result" role="status" aria-live="polite"></div>
+        </section>
+
+        <hr>
+
+        <section class="hc-erase-section" aria-labelledby="hc-erasures-heading" data-hc-erasures-section>
+            <h2 id="hc-erasures-heading">{{ 'Recent erasures'|t('hiccup') }}</h2>
+            {% set logPruned = erasureLogDays > 0 %}
+
+            {% if erasures is null %}
+                <p class="error" data-hc-erasures-error>{{ 'Could not read the erasure log. Check the logs.'|t('hiccup') }}</p>
+            {% elseif erasures.total == 0 %}
+                <p class="light" data-hc-erasures-none>
+                    <span class="icon" data-icon="time" aria-hidden="true"></span>
+                    {{ (logPruned ? 'No erasures recorded in the last {days, plural, =1{day} other{# days}}.' : 'No erasures recorded.')|t('hiccup', {days: erasureLogDays}) }}
+                </p>
+            {% else %}
+                {% set operationLabels = {
+                    user: 'One user’s Hiccup data'|t('hiccup'),
+                    email: 'Email address'|t('hiccup'),
+                    residual: 'Remaining data of deleted users'|t('hiccup'),
+                    'deleted-user': 'Users deleted in Craft'|t('hiccup'),
+                } %}
+                {% set initiatorLabels = {
+                    self: 'Self-initiated'|t('hiccup'),
+                    console: 'Console'|t('hiccup'),
+                    system: 'System'|t('hiccup'),
+                } %}
+                {% set outcomeLabels = {
+                    completed: 'Completed'|t('hiccup'),
+                    partial: 'Partial'|t('hiccup'),
+                    failed: 'Failed'|t('hiccup'),
+                } %}
+                {% set outcomeColours = { completed: 'green', partial: 'orange', failed: 'red' } %}
+
+                <table class="data fullwidth" aria-labelledby="hc-erasures-heading" data-hc-erasures-table>
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'Date'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Operation'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Initiated by'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Records removed'|t('hiccup') }}</th>
+                            <th scope="col">{{ 'Outcome'|t('hiccup') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in erasures.entries %}
+                            {% set removed = entry.occurrences + entry.links + entry.tags %}
+                            {% set details = [
+                                entry.occurrences ? '{count, plural, =1{# retained occurrence record} other{# retained occurrence records}}'|t('hiccup', {count: entry.occurrences}),
+                                entry.links ? '{count, plural, =1{# user association} other{# user associations}}'|t('hiccup', {count: entry.links}),
+                                entry.tags ? '{count, plural, =1{# tag value} other{# tag values}}'|t('hiccup', {count: entry.tags}),
+                                entry.fields ? '{count, plural, =1{# field redacted} other{# fields redacted}}'|t('hiccup', {count: entry.fields}),
+                            ]|filter %}
+                            <tr data-hc-erasure="{{ entry.id }}" data-hc-erasure-outcome="{{ entry.outcome }}">
+                                <th scope="row" data-hc-erasure-date>
+                                    {%- if entry.wholeDay -%}
+                                        {{ entry.date|date('short', 'UTC') }}
+                                        <div class="light smalltext">{{ 'Added up over the day (UTC)'|t('hiccup') }}</div>
+                                    {%- else -%}
+                                        <time datetime="{{ entry.date|atom }}">{{ entry.date|datetime('short') }}</time>
+                                    {%- endif -%}
+                                </th>
+                                <td data-hc-erasure-operation>
+                                    {{ operationLabels[entry.operation] ?? entry.operation }}
+                                    {%- if entry.operation != 'user' and entry.users > 0 %}
+                                        <div class="light smalltext">{{ '{count, plural, =1{# account} other{# accounts}}'|t('hiccup', {count: entry.users}) }}</div>
+                                    {%- endif %}
+                                </td>
+                                <td data-hc-erasure-initiator>
+                                    {%- if entry.initiatedBy == 'admin' -%}
+                                        {{ entry.initiator ?? 'Deleted user'|t('hiccup') }}
+                                    {%- else -%}
+                                        {{ initiatorLabels[entry.initiatedBy] ?? entry.initiatedBy }}
+                                    {%- endif -%}
+                                </td>
+                                <td data-hc-erasure-removed>
+                                    {{ removed|number }}
+                                    {%- if details is not empty %}
+                                        <div class="light smalltext">{{ details|join(', ') }}</div>
+                                    {%- endif %}
+                                </td>
+                                <td data-hc-erasure-result>
+                                    <span class="nowrap"><span class="status {{ outcomeColours[entry.outcome] ?? '' }}"></span>{{ outcomeLabels[entry.outcome] ?? entry.outcome }}</span>
+                                    {%- if entry.reason %}
+                                        <div class="light smalltext" data-hc-erasure-reason="{{ entry.reason }}">
+                                            {%- switch entry.reason -%}
+                                                {%- case 'locked' -%}{{ 'Another erase was running.'|t('hiccup') }}
+                                                {%- case 'time-limit' -%}{{ '{count, plural, =1{# user} other{# users}} not reached in time.'|t('hiccup', {count: entry.notReached}) }}
+                                                {%- case 'some-failed' -%}{{ '{count, plural, =1{# user} other{# users}} could not be erased.'|t('hiccup', {count: entry.failed}) }}
+                                                {%- default -%}{{ entry.failed > 0 ? '{count, plural, =1{# attempt} other{# attempts}} stopped by an error.'|t('hiccup', {count: entry.failed}) : 'Stopped by an error. Nothing was changed.'|t('hiccup') }}
+                                            {%- endswitch -%}
+                                        </div>
+                                    {%- endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% include '_includes/pagination' with {
+                    pageInfo: erasuresPageInfo,
+                    itemLabel: 'erasure'|t('hiccup'),
+                    itemsLabel: 'erasures'|t('hiccup'),
+                } only %}
+            {% endif %}
+
+            <p class="light smalltext hc-erase-prose" data-hc-erasures-note>{{ (logPruned ? 'The identities of people whose data was erased are not recorded. Erasure activity is kept separately from diagnostic error data, for {days, plural, =1{# day} other{# days}}.' : 'The identities of people whose data was erased are not recorded. Erasure activity is kept separately from diagnostic error data.')|t('hiccup', {days: erasureLogDays}) }}</p>
+        </section>
+    </div>
+
+    {% js %}
+    (function() {
+        'use strict';
+
+        var root = document.querySelector('[data-hc-erase]');
+
+        if (!root) {
+            return;
+        }
+
+        var LIST_LIMIT = 25;
+        var input = document.getElementById('hc-erase-address');
+        var findButton = root.querySelector('[data-hc-erase-find]');
+        var result = document.getElementById('hc-erase-result');
+        var cleanupForm = root.querySelector('[data-hc-leftovers]');
+        var found = null;
+        var text = {{ {
+            warning: 'Warning:'|t('app'),
+            note: 'Note:'|t('hiccup'),
+            cancel: 'Cancel'|t('app'),
+            resultsFor: 'Results for {address}'|t('hiccup'),
+            nothing: 'No data matching {address} was found. Nothing needs erasing.'|t('hiccup'),
+            accountsHeading: '{count, plural, =1{Craft account with this address} other{Craft accounts with this address}}'|t('hiccup'),
+            additionalHeading: 'Additional matches'|t('hiccup'),
+            matchingHeading: 'Matching data'|t('hiccup'),
+            noAdditional: 'No additional matching data found.'|t('hiccup'),
+            category: 'Data'|t('hiccup'),
+            found: 'Found'|t('hiccup'),
+            effect: 'What erasing does'|t('hiccup'),
+            catOccurrences: 'Retained occurrence details'|t('hiccup'),
+            catMessages: 'Latest error messages'|t('hiccup'),
+            catUrls: 'Request URLs and referrers'|t('hiccup'),
+            catDetails: 'Cause chains and environment details'|t('hiccup'),
+            catTags: 'Custom tag values'|t('hiccup'),
+            catUsers: 'User associations of accounts in the trash'|t('hiccup'),
+            nOccurrences: '{count, plural, =1{# occurrence record} other{# occurrence records}}'|t('hiccup'),
+            nErrors: '{count, plural, =1{# issue} other{# issues}}'|t('hiccup'),
+            nValues: '{count, plural, =1{# tag value} other{# tag values}}'|t('hiccup'),
+            nAccounts: '{count, plural, =1{# account in the trash} other{# accounts in the trash}}'|t('hiccup'),
+            effectDelete: 'Erased in full, with any request details.'|t('hiccup'),
+            effectRedact: 'Redacted: the field is replaced with [erased]. The issue stays.'|t('hiccup'),
+            effectClear: 'Redacted: the field is cleared. The issue stays.'|t('hiccup'),
+            effectTag: 'Deleted: the tag value goes. The issue stays.'|t('hiccup'),
+            effectUsers: 'Removed, with the accounts’ retained occurrence details. Each issue’s count of affected users goes down by one. The accounts stay in the trash.'|t('hiccup'),
+            trashed: '{count, plural, =1{One account is} other{# accounts are}} in the trash and may still be restored. Erasing their Hiccup history is permanent: it won’t come back if the account is restored later.'|t('hiccup'),
+            errorsStay: 'The issues themselves stay, with their totals. The erase is noted under Recent erasures, without the address.'|t('hiccup'),
+            many: 'That’s a lot of matches. Only the {limit, number} most recent issues are listed; erasing covers all {count, number}.'|t('hiccup'),
+            showErrors: 'Show the {count, plural, =1{issue} other{# issues}} affected'|t('hiccup'),
+            andMore: 'And {count, number} more.'|t('hiccup'),
+            occurrences: 'matching occurrence records: {count}'|t('hiccup'),
+            message: 'message is redacted'|t('hiccup'),
+            url: 'URL is redacted'|t('hiccup'),
+            details: 'latest cause chain or environment is cleared'|t('hiccup'),
+            userUrls: 'a user’s last URL or referrer is redacted'|t('hiccup'),
+            tags: 'tag values deleted: {count}'|t('hiccup'),
+            lastSeen: 'last seen {date} ({exact})'|t('hiccup'),
+            lastSeenAlone: 'last seen {date}'|t('hiccup'),
+            undone: 'This action cannot be undone.'|t('hiccup'),
+            eraseMatching: 'Erase matching data'|t('hiccup'),
+            eraseHeading: 'Erase matching data?'|t('hiccup'),
+            eraseIntro: 'This erases what was found for {address}. It will:'|t('hiccup'),
+            emailOccurrences: 'Permanently erase {count, plural, =1{# retained occurrence record} other{# retained occurrence records}}.'|t('hiccup'),
+            emailRecords: 'Redact the address from {count, plural, =1{# diagnostic record} other{# diagnostic records}}.'|t('hiccup'),
+            emailTags: 'Delete {count, plural, =1{# custom tag value} other{# custom tag values}}.'|t('hiccup'),
+            emailUsers: 'Remove the user associations of {count, plural, =1{# account in the trash} other{# accounts in the trash}}.'|t('hiccup'),
+            preserveAccounts: 'Preserve the underlying Craft user accounts, including any in the trash.'|t('hiccup'),
+            preserveAccount: 'Preserve the underlying Craft user account.'|t('hiccup'),
+            preserveUnrelated: 'Preserve unrelated diagnostic records.'|t('hiccup'),
+            done: 'Searching for {address} again finds nothing more.'|t('hiccup'),
+            active: 'Active Craft user'|t('hiccup'),
+            associatedIssues: 'Associated issues'|t('hiccup'),
+            retainedDetails: 'Retained occurrence details'|t('hiccup'),
+            keepAccount: 'You can erase this user’s Hiccup history without deleting their Craft account.'|t('hiccup'),
+            permanent: 'Erasure is permanent. Stored occurrence details will be deleted and the user will no longer be associated with the relevant issues.'|t('hiccup'),
+            eraseUser: 'Erase user’s Hiccup data'|t('hiccup'),
+            viewUser: 'View user account'|t('hiccup'),
+            viewUserNamed: 'View user account: {name}'|t('hiccup'),
+            optionsLead: 'Deleting the user in Craft removes this too.'|t('hiccup'),
+            options: 'Data erasure options'|t('hiccup'),
+            optionsUrl: erasureOptionsUrl,
+            newWindow: 'Opens in a new window'|t('hiccup'),
+            userHeading: 'Erase {name}’s Hiccup data?'|t('hiccup'),
+            userIntro: 'This erases what Hiccup holds for {name}. It will:'|t('hiccup'),
+            userRows: 'Remove the user’s association with {count, plural, =1{# issue} other{# issues}}.'|t('hiccup'),
+            userOccurrences: 'Permanently erase {count, plural, =1{# retained occurrence record} other{# retained occurrence records}}.'|t('hiccup'),
+            userActivity: 'Each issue’s count of affected users goes down by one. The erase is noted under Recent erasures, which records you, not them.'|t('hiccup'),
+            userAgain: 'If they hit an error again while signed in, Hiccup records it as usual.'|t('hiccup'),
+            userAcknowledge: 'Erase {name}’s Hiccup data and keep their Craft account.'|t('hiccup'),
+            confirmGo: 'Erase Hiccup data'|t('hiccup'),
+            cleanupHeading: 'Erase remaining data?'|t('hiccup'),
+            failed: 'Something went wrong. Nothing was changed.'|t('hiccup'),
+        }|json_encode|raw }};
+
+        function format(pattern, params) {
+            return Craft.formatMessage(pattern, params);
+        }
+
+        function make(tag, className, content) {
+            var node = document.createElement(tag);
+
+            if (className) {
+                node.className = className;
+            }
+
+            if (typeof content === 'string') {
+                node.textContent = content;
+            }
+
+            return node;
+        }
+
+        function button(className, label) {
+            var node = make('button', className, label);
+            node.type = 'button';
+
+            return node;
+        }
+
+        // The markup Craft's field notices use (Cp::_noticeHtml).
+        function noticeLine(kind, label, content) {
+            var line = make('p', kind + ' has-icon');
+            var icon = make('span', 'icon');
+            var body = make('span');
+            icon.setAttribute('aria-hidden', 'true');
+            body.appendChild(typeof content === 'string' ? document.createTextNode(content) : content);
+            line.appendChild(icon);
+            line.appendChild(make('span', 'visually-hidden', label + ' '));
+            line.appendChild(body);
+
+            return line;
+        }
+
+        // A confirmation dialog laid out as Craft.DeleteUserModal lays out its own.
+        function confirmModal(options) {
+            return new Promise(function(resolve) {
+                var container = make('div', 'modal fitted hc-erase-modal');
+                var header = make('div', 'header');
+                var heading = make('h1', null, options.heading);
+                var body = make('div', 'body');
+                var footer = make('div', 'footer');
+                var buttons = make('div', 'buttons right');
+                var cancel = button('btn', text.cancel);
+                var go = button('btn caution', text.confirmGo);
+                var confirmed = false;
+                var modal;
+
+                heading.id = 'hc-erase-modal-heading';
+                container.setAttribute('aria-labelledby', heading.id);
+                container.setAttribute('data-hc-erase-modal', options.name);
+                header.appendChild(heading);
+                options.body.forEach(function(node) {
+                    body.appendChild(node);
+                });
+
+                if (options.acknowledge) {
+                    var check = make('div', 'hc-erase-acknowledge');
+                    var box = make('input', 'checkbox');
+                    var label = make('label', null, options.acknowledge);
+                    box.type = 'checkbox';
+                    box.id = 'hc-erase-acknowledge';
+                    label.htmlFor = box.id;
+                    check.appendChild(box);
+                    check.appendChild(label);
+                    body.appendChild(check);
+                    go.disabled = true;
+                    go.classList.add('disabled');
+                    box.addEventListener('change', function() {
+                        go.disabled = !box.checked;
+                        go.classList.toggle('disabled', !box.checked);
+                    });
+                }
+
+                buttons.appendChild(cancel);
+                buttons.appendChild(go);
+                footer.appendChild(buttons);
+                container.appendChild(header);
+                container.appendChild(body);
+                container.appendChild(footer);
+                document.body.appendChild(container);
+
+                modal = new Garnish.Modal(container, {
+                    triggerElement: options.trigger,
+                    onHide: function() {
+                        resolve(confirmed);
+                    },
+                    onFadeOut: function() {
+                        modal.destroy();
+                        container.remove();
+                    },
+                });
+
+                cancel.addEventListener('click', function() {
+                    modal.hide();
+                });
+                go.addEventListener('click', function() {
+                    if (go.disabled) {
+                        return;
+                    }
+
+                    confirmed = true;
+                    modal.hide();
+                });
+            });
+        }
+
+        if (cleanupForm) {
+            var cleanupButton = cleanupForm.querySelector('[data-hc-cleanup]');
+            var cleanupBody = root.querySelector('template[data-hc-confirm="cleanup"]');
+            var cleanupConfirmed = false;
+
+            cleanupForm.addEventListener('submit', function(event) {
+                if (cleanupConfirmed) {
+                    return;
+                }
+
+                event.preventDefault();
+                confirmModal({
+                    name: 'cleanup',
+                    heading: text.cleanupHeading,
+                    body: [cleanupBody.content.cloneNode(true)],
+                    trigger: cleanupButton,
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
+                    }
+
+                    cleanupConfirmed = true;
+                    cleanupButton.classList.add('loading');
+                    cleanupForm.submit();
+                });
+            });
+        }
+
+        function clear() {
+            while (result.firstChild) {
+                result.removeChild(result.firstChild);
+            }
+
+            found = null;
+        }
+
+        function send(action, extra) {
+            var data = { email: input.value };
+
+            Object.keys(extra || {}).forEach(function(key) {
+                data[key] = extra[key];
+            });
+
+            return Craft.sendActionRequest('POST', 'hiccup/erase/' + action, { data: data });
+        }
+
+        function failure(error) {
+            var data = error && error.response && error.response.data;
+            Craft.cp.displayError((data && data.error) || text.failed);
+
+            if (data && data.stale) {
+                find();
+            }
+        }
+
+        function categories(summary) {
+            return [
+                [summary.occurrences, text.catOccurrences, text.nOccurrences, text.effectDelete, 'occurrences'],
+                [summary.messages, text.catMessages, text.nErrors, text.effectRedact, 'messages'],
+                [summary.urls, text.catUrls, text.nErrors, text.effectRedact, 'urls'],
+                [summary.details, text.catDetails, text.nErrors, text.effectClear, 'details'],
+                [summary.tags, text.catTags, text.nValues, text.effectTag, 'tags'],
+                [summary.users, text.catUsers, text.nAccounts, text.effectUsers, 'users'],
+            ].filter(function(row) {
+                return row[0] > 0;
+            });
+        }
+
+        function summaryTable(summary) {
+            var table = make('table', 'data fullwidth hc-erase-summary');
+            var head = make('thead');
+            var headRow = make('tr');
+            var body = make('tbody');
+
+            table.setAttribute('aria-labelledby', 'hc-erase-results-heading');
+            [text.category, text.found, text.effect].forEach(function(label) {
+                var cell = make('th', null, label);
+                cell.scope = 'col';
+                headRow.appendChild(cell);
+            });
+            head.appendChild(headRow);
+            table.appendChild(head);
+
+            categories(summary).forEach(function(row) {
+                var line = make('tr');
+                var name = make('th', null, row[1]);
+                var count = make('td', 'nowrap', format(row[2], { count: row[0] }));
+                name.scope = 'row';
+
+                if (row[4] === 'users') {
+                    count.insertBefore(make('span', 'status off'), count.firstChild);
+                }
+
+                line.setAttribute('data-hc-erase-category', row[4]);
+                line.appendChild(name);
+                line.appendChild(count);
+                line.appendChild(make('td', null, row[3]));
+                body.appendChild(line);
+            });
+            table.appendChild(body);
+
+            return table;
+        }
+
+        function errorList(errors) {
+            var wrapper = make('div', 'hc-erase-errors');
+            var toggle = button('fieldtoggle', format(text.showErrors, { count: errors.length }));
+            var target = make('div', 'hidden');
+            var list = make('ul', 'hc-erase-list');
+
+            target.id = 'hc-erase-errors';
+            toggle.setAttribute('data-target', target.id);
+
+            errors.slice(0, LIST_LIMIT).forEach(function(error) {
+                var item = make('li');
+                var link = make('a', null, error.class);
+                var parts = [text.occurrences.replace('{count}', error.occurrences)];
+
+                if (error.message) {
+                    parts.push(text.message);
+                }
+
+                if (error.url) {
+                    parts.push(text.url);
+                }
+
+                if (error.details) {
+                    parts.push(text.details);
+                }
+
+                if (error.userUrls) {
+                    parts.push(text.userUrls);
+                }
+
+                if (error.tags > 0) {
+                    parts.push(text.tags.replace('{count}', error.tags));
+                }
+
+                parts.push((error.lastSeenExact === null ? text.lastSeenAlone : text.lastSeen.replace('{exact}', error.lastSeenExact)).replace('{date}', error.lastSeen));
+                link.href = error.cpUrl;
+                item.appendChild(link);
+                item.appendChild(document.createTextNode(': ' + parts.join(', ')));
+                list.appendChild(item);
+            });
+
+            target.appendChild(list);
+
+            if (errors.length > LIST_LIMIT) {
+                target.appendChild(make('p', 'light', format(text.andMore, { count: errors.length - LIST_LIMIT })));
+            }
+
+            wrapper.appendChild(toggle);
+            wrapper.appendChild(target);
+
+            return wrapper;
+        }
+
+        function points(lines) {
+            var list = make('ul', 'hc-erase-points');
+
+            lines.forEach(function(line) {
+                list.appendChild(make('li', null, line));
+            });
+
+            return list;
+        }
+
+        // A completed erase is a success; one that found nothing left is a notice.
+        function outcomeLine(done) {
+            var line = done.outcome === 'completed' ? make('p', 'success', done.message) : noticeLine('notice', text.note, done.message);
+            line.setAttribute('data-hc-erase-done', done.outcome);
+
+            return line;
+        }
+
+        function announce(done) {
+            if (done.outcome === 'completed' && Craft.cp.displaySuccess) {
+                Craft.cp.displaySuccess(done.message);
+
+                return;
+            }
+
+            Craft.cp.displayNotice(done.message);
+        }
+
+        function optionsLine() {
+            var line = make('p', 'light smalltext hc-erase-prose', text.optionsLead + ' ');
+            var docs = make('a', 'nowrap', text.options);
+
+            line.setAttribute('data-hc-erase-options', '');
+            docs.href = text.optionsUrl;
+            docs.target = '_blank';
+            docs.rel = 'noopener';
+            docs.setAttribute('data-icon', 'external');
+            docs.appendChild(make('span', 'visually-hidden', ' (' + text.newWindow + ')'));
+            line.appendChild(docs);
+
+            return line;
+        }
+
+        function accountBlock(user) {
+            var block = make('div', 'hc-erase-account');
+            var meta = make('p', 'hc-erase-account-meta');
+            var status = make('span', 'nowrap');
+            var view = make('a', 'nowrap', text.viewUser);
+            var counts = make('dl', 'hc-erase-counts');
+            var actions = make('div', 'buttons');
+            var erase = button('btn caution', text.eraseUser);
+
+            block.setAttribute('data-hc-erase-live', user.id);
+            block.appendChild(make('p', 'hc-erase-account-name', user.name));
+            status.appendChild(make('span', 'status on'));
+            status.appendChild(document.createTextNode(text.active));
+            view.href = user.cpEditUrl;
+            view.setAttribute('aria-label', format(text.viewUserNamed, user));
+            view.setAttribute('data-hc-erase-view', user.id);
+            meta.appendChild(status);
+            meta.appendChild(view);
+            block.appendChild(meta);
+
+            [[text.associatedIssues, user.errors, 'issues'], [text.retainedDetails, user.occurrences, 'occurrences']].forEach(function(item) {
+                var group = make('div', 'hc-widget-figure');
+                group.setAttribute('data-hc-erase-count', item[2]);
+                group.appendChild(make('dt', null, item[0]));
+                group.appendChild(make('dd', null, format('{count, number}', { count: item[1] })));
+                counts.appendChild(group);
+            });
+            block.appendChild(counts);
+            block.appendChild(make('p', null, text.keepAccount));
+            block.appendChild(noticeLine('warning', text.warning, text.permanent));
+            erase.setAttribute('data-hc-erase-user', user.id);
+            actions.appendChild(erase);
+            block.appendChild(actions);
+
+            erase.addEventListener('click', function() {
+                confirmModal({
+                    name: 'user',
+                    heading: format(text.userHeading, user),
+                    body: [
+                        make('p', null, format(text.userIntro, user)),
+                        points([
+                            format(text.userRows, { count: user.errors }),
+                            format(text.userOccurrences, { count: user.occurrences }),
+                            text.preserveAccount,
+                            text.preserveUnrelated,
+                        ]),
+                        make('p', null, text.userActivity + ' ' + text.userAgain),
+                        make('p', 'hc-erase-strong', text.undone),
+                    ],
+                    acknowledge: format(text.userAcknowledge, user),
+                    trigger: erase,
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
+                    }
+
+                    erase.classList.add('loading');
+                    send('erase-user', { userId: user.id, confirmed: true }).then(function(response) {
+                        var done = { outcome: response.data.nothingLeft ? 'nothing' : response.data.outcome, message: response.data.message };
+                        announce(done);
+                        find(done);
+                    }).catch(failure).finally(function() {
+                        erase.classList.remove('loading');
+                    });
+                });
+            });
+
+            return block;
+        }
+
+        function showPreview(data, done) {
+            var liveUsers = data.liveUsers || [];
+            var heading = make('h3', null, format(text.resultsFor, { address: data.address }));
+
+            heading.id = 'hc-erase-results-heading';
+            result.appendChild(heading);
+
+            if (done) {
+                result.appendChild(outcomeLine(done));
+            }
+
+            if (!liveUsers.length && !data.errors.length) {
+                result.appendChild(make('p', 'hc-erase-prose', format(text.nothing, { address: data.address })));
+
+                return;
+            }
+
+            if (liveUsers.length) {
+                var accounts = make('div', 'hc-erase-group');
+                accounts.setAttribute('data-hc-erase-accounts', '');
+                accounts.appendChild(make('h4', null, format(text.accountsHeading, { count: liveUsers.length })));
+                liveUsers.forEach(function(user) {
+                    accounts.appendChild(accountBlock(user));
+                });
+                accounts.appendChild(optionsLine());
+                result.appendChild(accounts);
+            }
+
+            var matches = make('div', 'hc-erase-group');
+            matches.setAttribute('data-hc-erase-matches', '');
+            matches.appendChild(make('h4', null, liveUsers.length ? text.additionalHeading : text.matchingHeading));
+            result.appendChild(matches);
+
+            if (!data.errors.length) {
+                var none = make('p', 'hc-erase-prose', text.noAdditional);
+                none.setAttribute('data-hc-erase-none', '');
+                matches.appendChild(none);
+
+                return;
+            }
+
+            matches.appendChild(summaryTable(data.summary));
+
+            if (data.summary.users > 0) {
+                matches.appendChild(noticeLine('warning', text.warning, format(text.trashed, { count: data.summary.users })));
+            }
+
+            matches.appendChild(make('p', 'hc-erase-prose', text.errorsStay));
+
+            if (data.errors.length > LIST_LIMIT) {
+                matches.appendChild(noticeLine('notice', text.note, format(text.many, { limit: LIST_LIMIT, count: data.errors.length })));
+            }
+
+            var errorsBlock = errorList(data.errors);
+            matches.appendChild(errorsBlock);
+            new Craft.FieldToggle(errorsBlock.querySelector('.fieldtoggle'));
+
+            var actions = make('div', 'hc-erase-actions');
+            var buttons = make('div', 'buttons');
+            var erase = button('btn caution', text.eraseMatching);
+            var cancel = button('btn', text.cancel);
+
+            erase.setAttribute('data-hc-erase-go', '');
+            cancel.setAttribute('data-hc-erase-cancel', '');
+            actions.appendChild(make('p', 'hc-erase-strong', text.undone));
+            buttons.appendChild(erase);
+            buttons.appendChild(cancel);
+            actions.appendChild(buttons);
+            matches.appendChild(actions);
+
+            cancel.addEventListener('click', function() {
+                clear();
+                input.focus();
+            });
+            erase.addEventListener('click', function() {
+                confirmErase(data, erase);
+            });
+        }
+
+        function confirmErase(data, trigger) {
+            var summary = data.summary;
+            var lines = [
+                [summary.occurrences, text.emailOccurrences],
+                [summary.records, text.emailRecords],
+                [summary.tags, text.emailTags],
+                [summary.users, text.emailUsers],
+            ].filter(function(row) {
+                return row[0] > 0;
+            }).map(function(row) {
+                return format(row[1], { count: row[0] });
+            });
+            var body = [
+                make('p', null, format(text.eraseIntro, { address: data.address })),
+                points(lines.concat([text.preserveAccounts, text.preserveUnrelated])),
+                make('p', null, text.errorsStay),
+            ];
+
+            if (summary.users > 0) {
+                body.push(make('p', null, format(text.trashed, { count: summary.users })));
+            }
+
+            body.push(make('p', 'hc-erase-strong', text.undone));
+
+            confirmModal({
+                name: 'email',
+                heading: text.eraseHeading,
+                body: body,
+                trigger: trigger,
+            }).then(function(confirmed) {
+                if (!confirmed || found === null || found.value !== input.value) {
+                    return;
+                }
+
+                trigger.classList.add('loading');
+                send('erase').then(function(response) {
+                    var done = { outcome: response.data.nothingLeft ? 'nothing' : response.data.outcome, message: response.data.message };
+
+                    clear();
+                    input.value = '';
+                    result.appendChild(outcomeLine(done));
+
+                    if (!response.data.nothingLeft) {
+                        result.appendChild(make('p', 'hc-erase-prose', format(text.done, { address: data.address })));
+                    }
+
+                    announce(done);
+                }).catch(failure).finally(function() {
+                    trigger.classList.remove('loading');
+                });
+            });
+        }
+
+        function find(done) {
+            var value = input.value;
+
+            clear();
+            findButton.classList.add('loading');
+            send('find').then(function(response) {
+                found = { value: value, data: response.data };
+                showPreview(response.data, done);
+            }).catch(failure).finally(function() {
+                findButton.classList.remove('loading');
+            });
+        }
+
+        input.addEventListener('input', clear);
+        input.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                find();
+            }
+        });
+        findButton.addEventListener('click', function() {
+            find();
+        });
+    })();
+    {% endjs %}
+{% endif %}

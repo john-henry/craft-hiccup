@@ -1,0 +1,11 @@
+{% macro wrap(path) %}
+    {%- set path = path ~ '' -%}
+    {%- set lead = path starts with '/' ? '/' : '' -%}
+    {%- set parts = path|slice(lead|length)|split('/') -%}
+    {%- for part in parts -%}
+        {%- set text = (loop.first ? lead : '') ~ part ~ (loop.last ? '' : '/') -%}
+        {%- if text != '' -%}
+            <span class="hc-path-part">{{ text }}</span>{% if not loop.last %}<wbr>{% endif %}
+        {%- endif -%}
+    {%- endfor -%}
+{%- endmacro %}

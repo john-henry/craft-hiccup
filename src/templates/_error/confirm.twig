@@ -1,0 +1,39 @@
+{% extends 'hiccup/_layouts/cp' %}
+
+{% set isLog = error.class starts with 'log:' %}
+{% set title = do == 'resolve' ? 'Resolve this error?'|t('hiccup') : (hours == 24 ? 'Snooze this error for 24 hours?'|t('hiccup') : 'Snooze this error for 7 days?'|t('hiccup')) %}
+{% set docTitle = title %}
+{% set errorUrl = cpUrl('hiccup/errors/' ~ error.id) %}
+
+{% block content %}
+    <h2>{{ isLog ? 'Logged error: {category}'|t('hiccup', { category: error.class|slice(4) }) : error.class }}</h2>
+    {% if not isLog %}
+        <p><code>{{ error.file }}:{{ error.line }}</code></p>
+    {% endif %}
+
+    {% if not canManage %}
+        <p>{{ "You don't have permission to change this error."|t('hiccup') }}</p>
+        <p><a class="btn" href="{{ errorUrl }}">{{ 'View error'|t('hiccup') }}</a></p>
+    {% elseif alreadyDone %}
+        <p>
+            {%- if resolved -%}
+                {{ do == 'resolve' ? 'This error is already resolved.'|t('hiccup') : 'This error is resolved, so it cannot be snoozed.'|t('hiccup') }}
+            {%- else -%}
+                {{ 'This error is already snoozed for at least that long.'|t('hiccup') }}
+            {%- endif -%}
+        </p>
+        <p><a class="btn" href="{{ errorUrl }}">{{ 'View error'|t('hiccup') }}</a></p>
+    {% else %}
+        <form method="post" accept-charset="UTF-8" class="flex">
+            {{ csrfInput() }}
+            {{ actionInput('hiccup/errors/' ~ do) }}
+            {{ redirectInput('hiccup/errors/' ~ error.id) }}
+            {{ hiddenInput('id', error.id) }}
+            {% if do == 'snooze' %}
+                {{ hiddenInput('hours', hours) }}
+            {% endif %}
+            <button type="submit" class="btn submit">{{ do == 'resolve' ? 'Resolve'|t('hiccup') : 'Snooze'|t('hiccup') }}</button>
+            <a class="btn" href="{{ errorUrl }}">{{ 'Cancel'|t('app') }}</a>
+        </form>
+    {% endif %}
+{% endblock %}

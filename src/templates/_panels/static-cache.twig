@@ -1,0 +1,27 @@
+<div class="hc-static-cache">
+    <p>{{ 'A visitor submitted a form with a token Craft did not accept. When real visitors hit this, the usual cause is a form on a page served from a static cache, so the token in it is stale. The visitor is shown an error and the enquiry is lost.'|t('hiccup') }}</p>
+
+    {% if blitzOff %}
+        <p class="light">{{ 'Blitz is installed but its caching is turned off, so it is not the cause here.'|t('hiccup') }}</p>
+    {% endif %}
+
+    {% if blitz %}
+        <p>{{ 'Blitz is enabled on this site. Output the token with {blitz} instead of {craft}, so each visitor gets a fresh one.'|t('hiccup', {
+            blitz: '<code>craft.blitz.csrfInput()</code>',
+            craft: '<code>csrfInput()</code>',
+        })|raw }}</p>
+
+        {% if cached is not null and cached is not empty %}
+            <p>{{ 'These form pages are in the Blitz cache right now:'|t('hiccup') }}</p>
+            <ul>
+                {% for page in cached %}
+                    <li><code>{{ page }}</code></li>
+                {% endfor %}
+            </ul>
+        {% elseif cached is not null and pages is not empty %}
+            <p class="light">{{ 'None of the pages these forms were on is in the Blitz cache right now.'|t('hiccup') }}</p>
+        {% endif %}
+    {% endif %}
+
+    <p>{{ 'If an edge or CDN cache sits in front of the site (Servd, Craft Cloud, Cloudflare), exclude the form pages from that cache, or load the token with JavaScript after the page loads.'|t('hiccup') }}</p>
+</div>

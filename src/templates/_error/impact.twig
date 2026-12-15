@@ -1,0 +1,158 @@
+{% import 'hiccup/_partials/time' as time %}
+
+{% set visitors = error.visitors ?? {} %}
+{% set sourceLabels = {
+    console: 'Console command'|t('hiccup'),
+    queue: 'Queue job'|t('hiccup'),
+} %}
+{% if error.source == 'log' and where.pages == 0 and not where.capped and error.userCount == 0 %}
+    {% set sourceLabels = sourceLabels|merge({ log: 'Log message'|t('hiccup') }) %}
+{% endif %}
+{% set sourceLabel = sourceLabels[error.source] ?? null %}
+{% set sourceSub = null %}
+{% if error.source == 'console' %}
+    {% set sourceSub = error.lastContext.command.route ?? null %}
+{% elseif error.source == 'queue' %}
+    {% set sourceSub = error.lastContext.job.class ?? null %}
+{% endif %}
+
+{% set visitorClasses = [
+    { key: 'user', label: 'Signed-in visitor'|t('hiccup'), count: visitors.user ?? 0 },
+    { key: 'likely-human', label: 'Likely human'|t('hiccup'), count: visitors['likely-human'] ?? 0 },
+    { key: 'bot', label: 'Known bot'|t('hiccup'), count: visitors.bot ?? 0 },
+    { key: 'possible-bot', label: 'Possible bot'|t('hiccup'), count: visitors['possible-bot'] ?? 0 },
+    { key: 'system', label: 'Console, queue or log'|t('hiccup'), count: visitors.system ?? 0 },
+    { key: 'unclassified', label: 'Not classified'|t('hiccup'), count: visitors.unclassified ?? 0 },
+]|filter(class => class.count > 0) %}
+{% set recorded = visitors.recorded ?? 0 %}
+{% set typed = max(error.count - (visitors.unclassified ?? 0), 0) %}
+{% set showWho = error.source == 'web' and error.count > 0 %}
+
+<section class="pane hc-impact" aria-labelledby="hc-impact-heading">
+    <h2 id="hc-impact-heading">{{ 'Impact'|t('hiccup') }}</h2>
+
+    <dl class="hc-impact-cells">
+        <div class="hc-impact-cell" data-hc-impact="occurrences">
+            <dt>{{ 'Occurrences'|t('hiccup') }}</dt>
+            <dd>
+                <span class="hc-impact-value">{{ error.count|number }}</span>
+                {% if error.count == 1 %}
+                    <span class="hc-impact-sub" data-hc-impact-once>{{ 'Happened once, {time}'|t('hiccup', { time: time.compact(error.firstSeen) })|raw }}</span>
+                {% else %}
+                    <span class="hc-impact-sub" data-hc-impact-scope="occurrences">{{ 'Since first seen'|t('hiccup') }}</span>
+                    {% if recentCounts and (recentCounts.last24 > 0 or recentCounts.previous24 > 0) %}
+                        <span class="hc-impact-sub" data-hc-impact-recent>{{ '{last} in the last 24 h, {previous} in the 24 h before'|t('hiccup', { last: recentCounts.last24|number, previous: recentCounts.previous24|number }) }}</span>
+                    {% endif %}
+                {% endif %}
+            </dd>
+        </div>
+
+        {% if sourceLabel %}
+            <div class="hc-impact-cell" data-hc-impact="source">
+                <dt>{{ 'Source'|t('hiccup') }}</dt>
+                <dd>
+                    <span class="hc-impact-value hc-impact-value--text">{{ sourceMix ?: sourceLabel }}</span>
+                    {% if sourceSub %}
+                        <span class="hc-impact-sub hc-location" data-hc-impact-source>{{ sourceSub }}</span>
+                    {% endif %}
+                </dd>
+            </div>
+        {% else %}
+            {% set topNames = topUsers|map(user => user.deleted ? 'Deleted user #{id}'|t('hiccup', { id: user.userId }) : user.name) %}
+            {% set moreUsers = max(error.userCount - topNames|length, 0) %}
+            <div class="hc-impact-cell" data-hc-impact="users">
+                <dt>{{ 'Signed-in users'|t('hiccup') }}</dt>
+                <dd>
+                    {% if canViewUsers and error.userCount > 0 %}
+                        <a class="hc-impact-value hc-impact-link" href="#hc-affected-users" data-hc-impact-link="users">
+                            {{- error.userCount|number -}}
+                            <span class="visually-hidden">{{ ', go to {section}'|t('hiccup', { section: 'Affected users'|t('hiccup') }) }}</span>
+                        </a>
+                    {% else %}
+                        <span class="hc-impact-value">{{ error.userCount|number }}</span>
+                    {% endif %}
+                    {% if error.userCount > 0 and (error.signedInCount ?? 0) > 0 %}
+                        <span class="hc-impact-sub" data-hc-impact-scope="users">{{ '{count, plural, =1{# signed-in occurrence} other{# signed-in occurrences}}'|t('hiccup', { count: error.signedInCount }) }}</span>
+                    {% endif %}
+                    {% if topNames is not empty %}
+                        <span class="hc-impact-sub" data-hc-impact-users>
+                            {%- if moreUsers > 0 -%}
+                                {{ '{names} and {count} more'|t('hiccup', { names: topNames|join(', '), count: moreUsers|number }) }}
+                            {%- elseif topNames|length > 1 -%}
+                                {{ '{names} and {last}'|t('hiccup', { names: topNames|slice(0, -1)|join(', '), last: topNames|last }) }}
+                            {%- else -%}
+                                {{ topNames|first }}
+                            {%- endif -%}
+                        </span>
+                    {% endif %}
+                    {% if error.anonymousCount > 0 and recorded == 0 %}
+                        <span class="hc-impact-sub" data-hc-impact-anonymous>{{ 'plus {count, plural, =1{# anonymous web occurrence} other{# anonymous web occurrences}}'|t('hiccup', { count: error.anonymousCount }) }}</span>
+                    {% endif %}
+                </dd>
+            </div>
+
+            <div class="hc-impact-cell" data-hc-impact="where">
+                <dt>{{ 'Affected locations'|t('hiccup') }}</dt>
+                <dd>
+                    {% if where.pages > 0 %}
+                        <a class="hc-impact-value hc-impact-link" href="#hc-where-who" data-hc-impact-link="where">
+                            {{- where.capped ? '{pages, number}+ pages'|t('hiccup', { pages: where.pages }) : '{pages, plural, =1{# page} other{# pages}}'|t('hiccup', { pages: where.pages }) -}}
+                            {%- if where.sites > 0 %} <span aria-hidden="true">·</span><span class="visually-hidden">,</span> {{ where.sitesCapped ? '{sites, number}+ sites'|t('hiccup', { sites: where.sites }) : '{sites, plural, =1{# site} other{# sites}}'|t('hiccup', { sites: where.sites }) }}{% endif -%}
+                            <span class="visually-hidden">{{ ', go to {section}'|t('hiccup', { section: 'Impact breakdown'|t('hiccup') }) }}</span>
+                        </a>
+                    {% else %}
+                        <span class="hc-impact-value hc-impact-value--text">{{ 'No pages recorded'|t('hiccup') }}</span>
+                    {% endif %}
+                    {% if where.topShare is not null and where.pages > 1 %}
+                        <span class="hc-impact-sub" data-hc-impact-top-page>{{ 'Top page {page}, {share}%'|t('hiccup', { page: where.topPage, share: where.topShare < 1 ? '<1' : where.topShare }) }}</span>
+                    {% endif %}
+                </dd>
+            </div>
+        {% endif %}
+    </dl>
+
+    {% if showWho %}
+        <div class="hc-who" data-hc-who>
+            <h3 class="hc-who-heading" id="hc-who-heading">{{ 'Occurrence breakdown'|t('hiccup') }}</h3>
+            <p class="light hc-who-desc" id="hc-who-desc" data-hc-who-desc>
+                {%- if typed == 0 -%}
+                    {{ 'None of the {total, plural, =1{# occurrence} other{# occurrences}} has a recorded visitor type, all time.'|t('hiccup', { total: error.count }) }}
+                {%- elseif typed >= error.count -%}
+                    {{ 'Every one of the {total, plural, =1{# occurrence} other{# occurrences}} has a recorded visitor type, all time.'|t('hiccup', { total: error.count }) }}
+                {%- else -%}
+                    {{ '{recorded, number} of {total, plural, =1{# occurrence} other{# occurrences}} have a recorded visitor type, all time.'|t('hiccup', { recorded: typed, total: error.count }) }}
+                {%- endif -%}
+            </p>
+            <div class="hc-who-bar" aria-hidden="true">
+                {% for class in visitorClasses %}
+                    <span class="hc-who-segment hc-who-segment--{{ class.key }}" style="flex: {{ class.count }} 1 0" data-hc-who-segment="{{ class.key }}"></span>
+                {% endfor %}
+            </div>
+            <ul class="hc-who-legend" role="list" aria-labelledby="hc-who-heading" aria-describedby="hc-who-desc">
+                {% for class in visitorClasses %}
+                    {% set share = class.count / max(error.count, 1) * 100 %}
+                    <li data-hc-who-legend="{{ class.key }}"><span class="hc-who-swatch hc-who-segment--{{ class.key }}"></span>{{ class.label }} <strong>{{ class.count|number }}</strong><span class="visually-hidden"> {{ '{count, plural, =1{occurrence} other{occurrences}}'|t('hiccup', { count: class.count }) }},</span> <span class="hc-who-share" data-hc-who-share>{{ '{share}%'|t('hiccup', { share: share < 1 ? '<1' : share|round }) }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if timeline %}
+        {% if timeline.unit == 'hour' %}
+            {% set caption = 'Per hour since first seen, {zone}'|t('hiccup', { zone: hiccupZoneLabel() }) %}
+        {% elseif timeline.sinceFirstSeen %}
+            {% set caption = 'Per day since first seen (UTC days)'|t('hiccup') %}
+        {% else %}
+            {% set caption = 'Per day, {start} to today (UTC days)'|t('hiccup', { start: hiccupCompactDay((timeline.buckets|first).start, 'UTC') }) %}
+        {% endif %}
+        {% include 'hiccup/_partials/chart' with {
+            timeline: timeline,
+            caption: caption,
+            story: story,
+            page: true,
+            note: (timeline.clampedDays ?? null)
+                ? 'Daily counts are kept for {days, plural, =1{# day} other{# days}} under the retention setting, so the chart covers no more.'|t('hiccup', { days: timeline.clampedDays })
+                : null,
+        } only %}
+    {% endif %}
+</section>

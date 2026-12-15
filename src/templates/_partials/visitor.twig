@@ -1,0 +1,15 @@
+{% macro label(verdict) %}
+    {%- if verdict == 'user' -%}
+        {{ 'Signed-in user'|t('hiccup') }}
+    {%- elseif verdict == 'likely-human' -%}
+        {{ 'Likely human'|t('hiccup') }}
+    {%- elseif verdict == 'possible-bot' -%}
+        {{ 'Possible bot'|t('hiccup') }}
+    {%- elseif verdict == 'bot' -%}
+        {{ 'Bot'|t('hiccup') }}
+    {%- elseif verdict == 'system' -%}
+        {{ 'System'|t('hiccup') }}
+    {%- else -%}
+        {{ verdict }}
+    {%- endif -%}
+{% endmacro %}

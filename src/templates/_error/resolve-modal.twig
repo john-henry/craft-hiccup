@@ -1,0 +1,57 @@
+{% import '_includes/forms' as forms %}
+
+{% set hint = 'Shown in the activity log and in the reopen notice.'|t('hiccup') %}
+{% set noteId = inline ? 'hc-resolve-note-inline' : 'hc-resolve-note' %}
+{% set fields %}
+    {{ csrfInput() }}
+    {{ actionInput('hiccup/errors/resolve') }}
+    {{ redirectInput(errorUrl) }}
+    {{ hiddenInput('id', errorId) }}
+{% endset %}
+{% set note %}
+    {{ forms.textareaField({
+        label: 'Note'|t('hiccup'),
+        instructions: hint,
+        id: noteId,
+        name: 'note',
+        rows: 4,
+        maxlength: maxNoteLength,
+        autofocus: inline,
+        describedBy: noteId ~ '-instructions ' ~ noteId ~ '-limit',
+    }) }}
+    <p id="{{ noteId }}-limit" class="visually-hidden">{{ 'Up to {max} characters'|t('hiccup', { max: maxNoteLength|number }) }}</p>
+    <p class="hc-note-counter" data-hc-note-counter="{{ noteId }}" data-hc-note-from="{{ maxNoteLength - 100 }}" aria-hidden="true" hidden></p>
+    <p class="visually-hidden" role="status" data-hc-note-status></p>
+{% endset %}
+
+{% if inline %}
+    <section class="hc-card hc-resolve-inline" aria-labelledby="hc-resolve-inline-heading">
+        <h2 id="hc-resolve-inline-heading">{{ 'Resolve with a note'|t('hiccup') }}</h2>
+        <form method="post" accept-charset="UTF-8" data-hc-resolve-form>
+            {{ fields }}
+            {{ note }}
+            <div class="buttons hc-resolve-buttons">
+                <a class="btn" href="{{ errorUrl }}">{{ 'Cancel'|t('app') }}</a>
+                <button type="submit" class="btn submit">{{ 'Resolve'|t('hiccup') }}</button>
+            </div>
+        </form>
+    </section>
+{% else %}
+    <template id="hc-resolve-template">
+        <form class="modal hc-resolve-modal" method="post" accept-charset="UTF-8" aria-labelledby="hc-resolve-heading" data-hc-resolve-form>
+            {{ fields }}
+            <div class="header">
+                <h1 id="hc-resolve-heading">{{ 'Resolve with a note'|t('hiccup') }}</h1>
+            </div>
+            <div class="body">
+                {{ note }}
+            </div>
+            <div class="footer">
+                <div class="buttons right">
+                    <button type="button" class="btn" data-hc-resolve-cancel>{{ 'Cancel'|t('app') }}</button>
+                    <button type="submit" class="btn submit">{{ 'Resolve'|t('hiccup') }}</button>
+                </div>
+            </div>
+        </form>
+    </template>
+{% endif %}

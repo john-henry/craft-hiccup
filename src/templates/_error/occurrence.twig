@@ -1,0 +1,266 @@
+{% import '_includes/forms.twig' as forms %}
+{% import 'hiccup/_partials/visitor' as visitor %}
+
+{% set buttons = [
+    { key: 'newer', label: 'Newer'|t('hiccup'), before: '‹' },
+    { key: 'older', label: 'Older'|t('hiccup'), after: '›' },
+] %}
+
+{% set showLabels = { all: 'All visitors'|t('hiccup') } %}
+{% set showLabels = showLabels|merge({
+    'signed-in': 'Signed in'|t('hiccup'),
+    anonymous: 'Anonymous'|t('hiccup'),
+}) %}
+{% if errorSource == 'web' %}
+    {% set showLabels = showLabels|merge({
+        people: 'People'|t('hiccup'),
+        bots: 'Bots'|t('hiccup'),
+    }) %}
+{% endif %}
+
+{% set single = (errorCount ?? 0) == 1 %}
+{% set headingText = 'Occurrences'|t('hiccup') %}
+{% if single or (nav and nav.only) %}
+    {% set headingText = 'The only occurrence'|t('hiccup') %}
+{% elseif nav and nav.position %}
+    {% set headingText = 'Occurrence {position} of {kept}'|t('hiccup', { position: nav.position|number, kept: nav.kept|number }) %}
+{% endif %}
+
+{% set withRequest = canViewRequest and occurrence and occurrence.request %}
+
+{% if occurrence %}
+    {% set job = occurrence.context.job ?? null %}
+    {% set command = occurrence.context.command ?? null %}
+    {% set siteHandle = occurrence.tags.site[0] ?? null %}
+    {% set requestMethod = withRequest ? occurrence.request.method ?? '' : '' %}
+    {% set requestTarget = withRequest ? (summaries.target ?: occurrence.request.url) : occurrence.path %}
+    {% set requestText = requestTarget ? [requestMethod, requestTarget, occurrence.statusCode]|filter(part => part is not null and part != '')|join(' ') : '' %}
+    {% set areaLabels = {
+        site: 'Front end'|t('hiccup'),
+        cp: 'Control panel'|t('hiccup'),
+    } %}
+{% endif %}
+
+<section class="pane hc-occurrence" id="hc-occurrence" data-hc-occurrence-pane data-error-id="{{ errorId }}"{% if occurrence %} data-occurrence-id="{{ occurrence.id }}"{% endif %}{% if nav and nav.newest %} data-hc-occurrence-newest="{{ nav.newest }}"{% endif %}{% if nav and nav.oldest %} data-hc-occurrence-oldest="{{ nav.oldest }}"{% endif %} aria-labelledby="hc-occurrence-heading">
+    <div class="hc-occurrence-bar">
+        <div class="hc-occurrence-title">
+            <h2 id="hc-occurrence-heading" class="hc-occurrence-heading" tabindex="-1">
+                {% if nav and nav.position %}
+                    <span data-hc-occurrence-count>{{ headingText }}</span>
+                {% else %}
+                    {{ headingText }}
+                {% endif %}
+            </h2>
+            {% if nav and nav.scope %}
+                <p class="hc-occurrence-scope" data-hc-occurrence-scope>{{ nav.scope }}</p>
+            {% endif %}
+        </div>
+
+        {% if nav and not nav.only %}
+            <div class="hc-occurrence-controls">
+                {% if nav.chip %}
+                    <a class="hc-filter-chip" href="{{ nav.clear }}#hc-occurrence" data-hc-occurrence-clear>
+                        <span class="visually-hidden">{{ 'Clear filter:'|t('hiccup') }} </span>
+                        <span data-hc-occurrence-chip>{{ nav.chip }}</span>
+                        {{ tag('span', { class: 'hc-filter-chip-icon', 'aria-hidden': 'true', html: iconSvg('xmark') }) }}
+                    </a>
+                {% endif %}
+
+                <div class="hc-occurrence-show">
+                    <span id="hc-occurrence-show-label" class="hc-occurrence-show-label">{{ 'Show:'|t('hiccup') }}</span>
+                    {% set showItems = [] %}
+                    {% set showOptions = [] %}
+                    {% for value, label in showLabels %}
+                        {% set showItems = showItems|merge([{
+                            label: label,
+                            url: nav.filterUrls[value] ~ '#hc-occurrence',
+                            selected: nav.filter == value,
+                            attributes: { data: { 'hc-occurrence-show': value } },
+                        }]) %}
+                        {% set showOptions = showOptions|merge([{ value: value, label: label }]) %}
+                    {% endfor %}
+                    {{ disclosureMenu(showItems, {
+                        id: 'hc-occurrence-show-menu',
+                        buttonLabel: showLabels[nav.filter] ?? (nav.filter == 'all' ? showLabels.all : 'Filtered'|t('hiccup')),
+                        buttonAttributes: {
+                            id: 'hc-occurrence-show',
+                            aria: { labelledby: 'hc-occurrence-show-label hc-occurrence-show' },
+                        },
+                    }) }}
+                    <noscript>
+                        <form method="get" action="{{ cpUrl('hiccup/errors/' ~ errorId) }}#hc-occurrence" class="hc-occurrence-filter">
+                            <label for="hc-occurrence-filter" class="visually-hidden">{{ 'Show'|t('hiccup') }}</label>
+                            {{ forms.select({
+                                id: 'hc-occurrence-filter',
+                                name: nav.filterParam,
+                                options: showOptions,
+                                value: nav.filterSelect,
+                            }) }}
+                            <button type="submit" class="btn">{{ 'Filter'|t('hiccup') }}</button>
+                        </form>
+                    </noscript>
+                </div>
+
+                {% if nav.newer or nav.older %}
+                    <nav class="hc-occurrence-steps" aria-label="{{ 'Step through occurrences'|t('hiccup') }}">
+                        {% for button in buttons %}
+                            {% set href = nav[button.key] %}
+                            {% if href %}
+                                <a class="btn" href="{{ href }}" data-hc-occurrence-nav="{{ button.key }}">
+                                    {%- if button.before is defined %}<span aria-hidden="true">{{ button.before }}</span> {% endif -%}
+                                    {{ button.label }}
+                                    {%- if button.after is defined %} <span aria-hidden="true">{{ button.after }}</span>{% endif -%}
+                                </a>
+                            {% endif %}
+                        {% endfor %}
+                    </nav>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if nav and nav.link %}
+            {% set linkLabel = 'Copy the link to this occurrence'|t('hiccup') %}
+            <button type="button" class="btn hc-copy-btn hc-occurrence-link" data-icon="clipboard" data-hc-copy-text="{{ nav.link }}" aria-label="{{ linkLabel }}" title="{{ linkLabel }}" hidden></button>
+        {% endif %}
+
+        {% set dismissLabel = 'Dismiss tip'|t('hiccup') %}
+        <p class="hc-shortcuts-hint" data-hc-shortcuts-hint hidden>
+            <span>{{ 'Tip: press ? for keyboard shortcuts.'|t('hiccup') }}</span>
+            <button type="button" class="hc-hint-dismiss" data-hc-shortcuts-hint-dismiss aria-label="{{ dismissLabel }}" title="{{ dismissLabel }}">{{ tag('span', { class: 'hc-hint-dismiss-icon', 'aria-hidden': 'true', html: iconSvg('xmark') }) }}</button>
+        </p>
+    </div>
+
+    {% if missingRequested and nav %}
+        {% if nav.empty is null %}
+            <p class="warning" data-hc-occurrence-missing>{{ 'That occurrence is no longer kept. Showing the newest.'|t('hiccup') }}</p>
+        {% endif %}
+    {% elseif missingRequested %}
+        <p class="warning" data-hc-occurrence-missing>{{ 'That occurrence is no longer kept, and neither is any other occurrence of this error. The trace and environment below are the ones stored with its latest occurrence.'|t('hiccup') }}</p>
+    {% endif %}
+
+    {% if occurrence %}
+        <dl class="hc-occurrence-facts">
+            {% if requestText %}
+                <div class="hc-occurrence-fact hc-occurrence-fact--request">
+                    <dt class="visually-hidden">{{ 'Request'|t('hiccup') }}</dt>
+                    <dd class="hc-occurrence-request" data-hc-occurrence-request title="{{ requestText }}">
+                        {%- if requestMethod %}<span class="hc-chip hc-request-method">{{ requestMethod }}</span> {% endif -%}
+                        <span class="hc-occurrence-request-target" dir="ltr">{{ requestTarget }}</span>
+                        {%- if occurrence.statusCode %} <span class="hc-request-status">{{ occurrence.statusCode }}</span>{% endif -%}
+                    </dd>
+                </div>
+            {% endif %}
+            <div class="hc-occurrence-fact">
+                <dt class="visually-hidden">{{ 'When'|t('hiccup') }}</dt>
+                <dd><time datetime="{{ occurrence.occurredAt|atom }}" title="{{ hiccupExactTime(occurrence.occurredAt) }}">{{ hiccupCompactTime(occurrence.occurredAt) }}</time></dd>
+            </div>
+            {% if occurrence.userId is not null or occurrence.source == 'web' %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Who'|t('hiccup') }}</dt>
+                    <dd data-hc-occurrence-user>
+                        {%- if occurrence.userId is null -%}
+                            {{ 'Nobody signed in'|t('hiccup') }}
+                        {%- elseif user and user.deleted -%}
+                            {{ 'Deleted user #{id}'|t('hiccup', { id: occurrence.userId }) }}
+                        {%- elseif user and user.cpEditUrl -%}
+                            <a href="{{ user.cpEditUrl }}" title="{{ user.email }}">{{ user.name }}</a>
+                        {%- elseif user -%}
+                            {{ user.name }}
+                        {%- else -%}
+                            {{ 'Signed-in user'|t('hiccup') }}
+                        {%- endif -%}
+                    </dd>
+                </div>
+            {% endif %}
+            {% if occurrence.visitor and occurrence.visitor not in ['system', 'user'] %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Visitor'|t('hiccup') }}</dt>
+                    <dd>
+                        <span class="hc-chip hc-chip--visitor-{{ occurrence.visitor }}" data-hc-visitor-verdict>{{ visitor.label(occurrence.visitor) }}</span>
+                        {% if occurrence.visitorReasons %}
+                            <details class="hc-visitor-reasons" data-hc-visitor-reasons>
+                                <summary>{{ 'Why'|t('hiccup') }}</summary>
+                                <ul>
+                                    {% for reason in occurrence.visitorReasons %}
+                                        <li>{{ reason }}</li>
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                        {% endif %}
+                    </dd>
+                </div>
+            {% endif %}
+            {% if siteHandle %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Site'|t('hiccup') }}</dt>
+                    <dd>{{ craft.app.sites.getSiteByHandle(siteHandle).name ?? siteHandle }}</dd>
+                </div>
+            {% endif %}
+            {% if area and areaLabels[area] is defined %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Area'|t('hiccup') }}</dt>
+                    <dd>{{ areaLabels[area] }}</dd>
+                </div>
+            {% endif %}
+            {% if job %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Job'|t('hiccup') }}</dt>
+                    <dd data-hc-occurrence-job>
+                        {%- if job.description -%}
+                            {{ '{description} ({class}), attempt {attempt}'|t('hiccup', { description: job.description, class: job.class, attempt: job.attempt }) }}
+                        {%- else -%}
+                            {{ '{class}, attempt {attempt}'|t('hiccup', { class: job.class, attempt: job.attempt }) }}
+                        {%- endif -%}
+                    </dd>
+                </div>
+            {% elseif command %}
+                <div class="hc-occurrence-fact">
+                    <dt class="visually-hidden">{{ 'Command'|t('hiccup') }}</dt>
+                    <dd class="hc-location" data-hc-occurrence-command>{{ ([command.route]|merge(command.arguments))|join(' ') }}</dd>
+                </div>
+            {% endif %}
+        </dl>
+    {% elseif nav %}
+        <p class="light hc-occurrence-none" data-hc-occurrence-empty>
+            {{- nav.empty ?? 'No occurrences match this filter.'|t('hiccup') }}
+            <a href="{{ nav.clear }}#hc-occurrence" data-hc-occurrence-latest>{{ 'Show the latest occurrence'|t('hiccup') }}</a>
+        </p>
+    {% elseif not missingRequested %}
+        <p class="light hc-occurrence-none" data-hc-occurrence-aged>{{ 'Occurrence details are no longer kept.'|t('hiccup') }}</p>
+    {% endif %}
+
+    {% if occurrenceException ?? null %}
+        {% include 'hiccup/_error/exception' with {
+            exception: occurrenceException,
+            prefix: 'hc-occurrence-exception',
+            forOccurrence: true,
+        } only %}
+    {% endif %}
+
+    {% if not (unmatched ?? false) %}
+        {% include 'hiccup/_error/trace' with {
+            frameGroups: frameGroups,
+            forOccurrence: occurrence is not null,
+            single: single,
+            occurredAt: occurredAt ?? null,
+            versionChange: versionChange ?? null,
+        } only %}
+
+        <div class="hc-disclosures">
+            {% if withRequest %}
+                {% include 'hiccup/_error/request' with {
+                    request: occurrence.request,
+                    statusCode: occurrence.statusCode,
+                    summaries: summaries,
+                } only %}
+            {% endif %}
+
+            {% include 'hiccup/_error/environment' with {
+                context: context,
+                environment: environment,
+                forOccurrence: occurrence is not null,
+                summary: summaries.environment,
+            } only %}
+        </div>
+    {% endif %}
+</section>

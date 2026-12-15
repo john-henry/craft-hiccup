@@ -1,0 +1,129 @@
+{% set headerCount = request.headers|length %}
+{% set hasUserAgentHeader = request.headers|keys|map(name => name|lower)|filter(name => name == 'user-agent')|length > 0 %}
+
+{% set curlMethod = request.method ?? '' %}
+{% set curlCommand = 'curl' ~ (curlMethod matches '/^[A-Z]{1,10}$/' and curlMethod != 'GET' ? ' -X ' ~ curlMethod : '') ~ " '" ~ request.url|replace({"'": "'\\''"}) ~ "'" %}
+{% set curlSkipped = [
+    'cookie', 'authorization', 'proxy-authorization', 'host', 'content-length', 'connection', 'transfer-encoding',
+    'expect', 'keep-alive', 'te', 'trailer', 'upgrade', 'accept-encoding',
+] %}
+{% set curlLines = [curlCommand] %}
+{% for name, value in request.headers %}
+    {% if name|lower not in curlSkipped and 'masked]' not in value and 'masked%5D' not in value %}
+        {% set curlLines = curlLines|merge(["  -H '" ~ (name ~ ': ' ~ value)|replace({"'": "'\\''"}) ~ "'"]) %}
+    {% endif %}
+{% endfor %}
+
+{% set headerLines = [] %}
+{% for name, value in request.headers %}
+    {% set headerLines = headerLines|merge([name ~ ': ' ~ value]) %}
+{% endfor %}
+
+{% set fileLines = [] %}
+{% for file in request.files %}
+    {% set fileLines = fileLines|merge([file.name ~ ' (' ~ file.type ~ ', ' ~ craft.app.formatter.asShortSize(file.size, 1) ~ ')']) %}
+{% endfor %}
+
+<div class="hc-request">
+    {% embed 'hiccup/_partials/disclosure-row' with {
+        id: 'hc-request',
+        headingId: 'hc-request-heading',
+        title: 'Request'|t('hiccup'),
+        open: true,
+        count: null,
+        summary: [],
+        copyText: '',
+        copyLabel: '',
+    } %}
+        {% block summary %}
+            <span class="hc-disclosure-summary hc-request-summary" data-hc-request-summary>
+                {%- if request.method %}<span class="hc-chip hc-request-method">{{ request.method }}</span> {% endif -%}
+                <span class="hc-request-target">{{ summaries.target ?: request.url }}</span>
+                {%- if statusCode %} <span class="hc-request-status">{{ statusCode }}</span>{% endif -%}
+            </span>
+        {% endblock %}
+        {% block copy %}
+            <button type="button" class="btn small hc-request-curl" data-hc-copy-text="{{ curlLines|join(" \\\n") }}" hidden>{{ 'Copy as cURL'|t('hiccup') }}</button>
+        {% endblock %}
+        {% block content %}
+            <div class="hc-request-line">
+                <span class="hc-request-url">{{ request.url }}</span>
+            </div>
+            {% if request.userAgent and not hasUserAgentHeader %}
+                <dl class="hc-kv-rows hc-request-ua">
+                    <div class="data">
+                        <dt class="heading">{{ 'User agent'|t('hiccup') }}</dt>
+                        <dd class="value hc-request-url">{{ request.userAgent }}</dd>
+                    </div>
+                </dl>
+            {% endif %}
+            <p class="light hc-env-note">{{ 'Kept on this server only. Passwords, cookies, tokens and API keys are masked.'|t('hiccup') }}</p>
+        {% endblock %}
+    {% endembed %}
+
+    {% if headerCount %}
+        {% embed 'hiccup/_partials/disclosure-row' with {
+            id: 'hc-request-headers',
+            headingId: 'hc-request-headers-heading',
+            title: 'Headers'|t('hiccup'),
+            open: false,
+            count: headerCount,
+            summary: summaries.headers,
+            copyText: headerLines|join("\n"),
+            copyLabel: 'Copy headers'|t('hiccup'),
+        } %}
+            {% block content %}
+                <div class="hc-table-scroll" tabindex="0" role="region" aria-labelledby="hc-request-headers-heading">
+                    <table class="hc-kv-table" aria-labelledby="hc-request-headers-heading">
+                        <tbody>
+                            {% for name, value in request.headers %}
+                                <tr><th scope="row">{{ name }}</th><td>{{ value }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% endblock %}
+        {% endembed %}
+    {% endif %}
+
+    {% if request.bodyText is not null %}
+        {% embed 'hiccup/_partials/disclosure-row' with {
+            id: 'hc-request-body',
+            headingId: 'hc-request-body-heading',
+            title: 'Body'|t('hiccup'),
+            open: false,
+            count: null,
+            summary: summaries.body,
+            copyText: request.bodyText,
+            copyLabel: 'Copy body'|t('hiccup'),
+        } %}
+            {% block content %}
+                <pre class="hc-code-block" tabindex="0" role="region" aria-labelledby="hc-request-body-heading"><code>{{ request.bodyHtml|raw }}</code></pre>
+                {% if request.bodyTruncated and not request.bodyWithheld %}
+                    <p class="light hc-env-note" data-hc-request-truncated>{{ 'Only the first 64 KB is kept. The full body was {size}.'|t('hiccup', { size: craft.app.formatter.asShortSize(request.bodySize, 1) }) }}</p>
+                {% endif %}
+            {% endblock %}
+        {% endembed %}
+    {% endif %}
+
+    {% if request.files is not empty %}
+        {% embed 'hiccup/_partials/disclosure-row' with {
+            id: 'hc-request-uploads',
+            headingId: 'hc-request-uploads-heading',
+            title: 'Uploads'|t('hiccup'),
+            open: false,
+            count: null,
+            summary: summaries.uploads,
+            copyText: fileLines|join("\n"),
+            copyLabel: 'Copy uploads'|t('hiccup'),
+        } %}
+            {% block content %}
+                <ul class="hc-request-files">
+                    {% for file in request.files %}
+                        <li><span class="hc-request-url">{{ file.name }}</span> <span class="light">{{ file.type }}, {{ craft.app.formatter.asShortSize(file.size, 1) }}</span></li>
+                    {% endfor %}
+                </ul>
+            {% endblock %}
+        {% endembed %}
+    {% endif %}
+</div>

@@ -1,0 +1,335 @@
+{% extends 'hiccup/_layouts/cp' %}
+{% import '_includes/forms' as forms %}
+{% import 'hiccup/_partials/time' as time %}
+
+{% set selectedSubnavItem = 'inbox' %}
+{% set githubIcon = '@app/icons/brands/github.svg' %}
+{% set bodyClass = (bodyClass ?? [])|explodeClass|push('hc-error-page') %}
+
+{% set title = heading %}
+{% set docTitle = heading %}
+
+{% set statusLabels = {
+    unresolved: 'Unresolved'|t('hiccup'),
+    snoozed: 'Snoozed'|t('hiccup'),
+    resolved: 'Resolved'|t('hiccup'),
+} %}
+{% set snoozeLabels = {
+    24: '24 hours'|t('hiccup'),
+    168: '7 days'|t('hiccup'),
+} %}
+{% set sourceLabels = {
+    web: 'Web request'|t('hiccup'),
+    console: 'Console command'|t('hiccup'),
+    queue: 'Queue job'|t('hiccup'),
+    log: 'Log message'|t('hiccup'),
+} %}
+
+{% set inboxParams = site ? { (siteParam): site.handle } : {} %}
+{% set crumbs = [
+    { label: displayName, url: cpUrl('hiccup', inboxParams), id: 'hc-crumb-inbox' },
+    { label: statusLabels[error.status] ?? error.status, url: cpUrl('hiccup/' ~ error.status, inboxParams), id: 'hc-crumb-status' },
+] %}
+
+{% set errorUrl = cpUrl('hiccup/errors/' ~ error.id) %}
+{% set resolveNoteUrl = cpUrl('hiccup/errors/' ~ error.id, { (resolveNoteParam): 1 }) %}
+{% set issueUrl = error.issueLink ?? null %}
+{% set issueClosed = error.issueNumber and error.issueState == 'closed' and error.status != 'resolved' %}
+{% set pillState = story.state in ['resolved', 'snoozed'] ? story.state : 'unresolved' %}
+{% set pillColours = { unresolved: 'red', snoozed: 'orange', resolved: 'green' } %}
+{% set source = sourceLabels[error.source] ?? error.source %}
+
+{% do view.registerAssetBundle('johnhenry\\hiccup\\assets\\IssuesAsset') %}
+
+{% if canManage %}
+    {% set actionItems = [] %}
+    {% if error.status != 'unresolved' %}
+        {% set actionItems = actionItems|merge([{
+            label: 'Mark unresolved'|t('hiccup'),
+            icon: 'rotate-left',
+            action: 'hiccup/errors/unresolve',
+            params: { id: error.id },
+            redirect: errorUrl,
+        }]) %}
+    {% endif %}
+    {% set actionItems = actionItems|merge([{
+        label: 'Delete'|t('app'),
+        icon: 'trash',
+        destructive: true,
+        action: 'hiccup/errors/delete',
+        params: { id: error.id },
+        confirm: 'Delete this error? Its counts, users and history go with it, and it comes back as new if it happens again.'|t('hiccup'),
+        redirect: cpUrl('hiccup'),
+    }]) %}
+    {% set actionMenu = disclosureMenu(actionItems, {
+        id: 'hc-actions-menu',
+        hiddenLabel: 'More actions'|t('hiccup'),
+        buttonAttributes: {
+            class: ['action-btn', 'hairline-dark', 'm'],
+            title: 'More actions'|t('hiccup'),
+        },
+    }) %}
+{% endif %}
+
+{% block pageTitle %}
+    <div class="hc-title">
+        <h1 id="page-heading" class="screen-title hc-title-heading">{{ heading }}</h1>
+        <p class="hc-header-meta" data-hc-header-meta data-hc-status="{{ story.state }}">
+            <span class="status-label {{ pillColours[pillState] }}" data-hc-status-pill>
+                <span class="status {{ pillColours[pillState] }}"></span>
+                <span class="status-label-text">{{ statusLabels[pillState] }}</span>
+            </span>
+            {% if story.state == 'reopened' %}
+                <span class="hc-chip hc-chip--reopened" data-hc-state-tag>{{ 'Reopened'|t('hiccup') }}</span>
+            {% elseif story.state == 'new' %}
+                <span class="hc-chip hc-chip--new" data-hc-state-tag>{{ 'New'|t('hiccup') }}</span>
+            {% endif %}
+            {% if sourceMix %}
+                <span class="hc-header-meta-item" data-hc-source>{{ error.statusCode ? '{sources}, last status {code}'|t('hiccup', { sources: sourceMix, code: error.statusCode }) : sourceMix }}</span>
+            {% else %}
+                <span class="hc-header-meta-item" data-hc-source>{{ error.statusCode ? '{source}, status {code}'|t('hiccup', { source: source, code: error.statusCode }) : source }}</span>
+            {% endif %}
+            <span class="hc-header-meta-item" data-hc-last-seen>{{ 'Last seen {time}'|t('hiccup', { time: time.relative(error.lastSeen, false, true) })|raw }}</span>
+        </p>
+    </div>
+{% endblock %}
+
+{% block actionButton %}
+    <button type="button" class="btn" data-hc-copy-ai data-error-id="{{ error.id }}" data-occurrence-id="{{ occurrence.id ?? '' }}">
+        <div class="inline-flex gap-xs">
+            <div class="cp-icon">{{ iconSvg('sparkles') }}</div>
+            <div class="label">{{ 'Copy for AI'|t('hiccup') }}</div>
+        </div>
+    </button>
+    {% if issueUrl %}
+        <a class="btn" href="{{ issueUrl }}" target="_blank" rel="noopener noreferrer">
+            <div class="inline-flex gap-xs">
+                <div class="cp-icon">{{ iconSvg(githubIcon) }}</div>
+                <div class="label">{{ 'View issue #{number}'|t('hiccup', { number: error.issueNumber }) }}<span class="visually-hidden"> {{ '(opens in a new tab)'|t('hiccup') }}</span></div>
+            </div>
+        </a>
+    {% elseif canCreateIssues and not error.issueNumber %}
+        <button type="button" class="btn" aria-haspopup="dialog" data-hc-create-issue data-error-id="{{ error.id }}">
+            <div class="inline-flex gap-xs">
+                <div class="cp-icon">{{ iconSvg(githubIcon) }}</div>
+                <div class="label">{{ 'Create GitHub issue'|t('hiccup') }}</div>
+            </div>
+        </button>
+    {% endif %}
+    {% if canManage and error.status != 'resolved' %}
+        {% set snoozeItems = snoozeHours|map(hours => {
+            label: 'Snooze for {length}'|t('hiccup', { length: snoozeLabels[hours] ?? hours }),
+            action: 'hiccup/errors/snooze',
+            params: { id: error.id, hours: hours },
+            redirect: errorUrl,
+        }) %}
+        <div class="hc-header-form">
+            {{ disclosureMenu(snoozeItems|values, {
+                id: 'hc-snooze-menu',
+                buttonHtml: tag('span', {
+                    class: 'inline-flex gap-xs',
+                    html: tag('span', { class: 'cp-icon', html: iconSvg('alarm-snooze') }) ~ tag('span', { text: 'Snooze'|t('hiccup') }),
+                }),
+            }) }}
+        </div>
+        <form method="post" class="hc-header-form">
+            {{ csrfInput() }}
+            {{ actionInput('hiccup/errors/resolve') }}
+            {{ redirectInput(errorUrl) }}
+            {{ hiddenInput('id', error.id) }}
+            <div class="btngroup hc-resolve-group">
+                <button type="submit" class="btn submit">{{ 'Resolve'|t('hiccup') }}</button>
+                {{ disclosureMenu([{
+                    label: 'Resolve with a note…'|t('hiccup'),
+                    url: resolveNoteUrl,
+                    attributes: {
+                        'aria-haspopup': 'dialog',
+                        data: { 'hc-resolve-note': true },
+                    },
+                }], {
+                    id: 'hc-resolve-menu',
+                    hiddenLabel: 'More ways to resolve'|t('hiccup'),
+                    buttonAttributes: {
+                        class: ['submit', 'btngroup-btn-last'],
+                        title: 'More ways to resolve'|t('hiccup'),
+                    },
+                }) }}
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if showResolveNote %}
+        {% include 'hiccup/_error/resolve-modal' with {
+            inline: true,
+            errorId: error.id,
+            errorUrl: errorUrl,
+            maxNoteLength: maxNoteLength,
+        } only %}
+    {% elseif canManage and error.status != 'resolved' %}
+        {% include 'hiccup/_error/resolve-modal' with {
+            inline: false,
+            errorId: error.id,
+            errorUrl: errorUrl,
+            maxNoteLength: maxNoteLength,
+        } only %}
+    {% endif %}
+
+    {% if issueClosed %}
+        <div class="hc-issue-closed" role="status">
+            <p class="warning">{{ 'Issue #{number} is closed on GitHub, but this error has come back.'|t('hiccup', { number: error.issueNumber }) }}</p>
+            {% if canCreateIssues %}
+                <form method="post">
+                    {{ csrfInput() }}
+                    {{ actionInput('hiccup/issues/reopen') }}
+                    {{ redirectInput(errorUrl) }}
+                    {{ hiddenInput('id', error.id) }}
+                    <button type="submit" class="btn">{{ 'Reopen issue'|t('hiccup') }}</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if canCreateIssues and not error.issueNumber %}
+        {% include 'hiccup/_issues/create-modal' with {
+            repository: githubRepository,
+            repositoryUrl: githubRepositoryUrl,
+            limits: issueLimits,
+            labels: issueLabels,
+        } only %}
+    {% endif %}
+
+    {% include 'hiccup/_error/status' with {
+        error: error,
+        story: story,
+        storyGap: storyGap,
+        inboxParams: inboxParams,
+    } only %}
+
+    {% set traceShown = not (pane.unmatched ?? false) %}
+    {% set breakdownHtml %}
+        {% include 'hiccup/_error/where-who' with {
+            error: error,
+            breakdown: breakdown,
+            users: users,
+            showPlan: showPlan,
+            showGroups: showGroups,
+            canViewUsers: canViewUsers,
+            activeFilter: pane.nav.filter ?? 'all',
+            kept: kept,
+            maskedTags: maskedTags,
+            userRows: userRows,
+        } only %}
+    {% endset %}
+    {% set jumpLinks = [
+        traceShown ? { href: '#hc-trace-heading', label: 'Stack trace'|t('hiccup') } : null,
+        'id="hc-affected-users"' in breakdownHtml ? { href: '#hc-affected-users', label: 'Affected users'|t('hiccup') } : null,
+        breakdownHtml|trim is not empty ? { href: '#hc-where-who', label: 'Impact breakdown'|t('hiccup') } : null,
+        { href: '#hc-occurrence', label: 'Occurrences'|t('hiccup') },
+    ]|filter %}
+    <nav class="hc-jump" aria-label="{{ 'Sections'|t('hiccup') }}" data-hc-jump>
+        <div class="btngroup">
+            {% for link in jumpLinks %}
+                <a class="btn" href="{{ link.href }}">
+                    <div class="inline-flex">
+                        <div class="cp-icon">{{ iconSvg('arrow-down') }}</div>
+                        <div class="label">{{ link.label }}</div>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    </nav>
+
+    {% include 'hiccup/_error/exception' with {
+        exception: exception,
+        traceShown: traceShown,
+        raisedIn: blamedVersion ? error.pluginLabel ~ ' ' ~ blamedVersion : error.pluginLabel,
+        sourceChange: sourceChange,
+    } only %}
+
+    {% include 'hiccup/_error/impact' with {
+        error: error,
+        breakdown: breakdown,
+        timeline: timeline,
+        recentCounts: recentCounts,
+        story: story,
+        where: where,
+        topUsers: topUsers,
+        canViewUsers: canViewUsers,
+        sourceMix: sourceMix,
+    } only %}
+
+    {{ breakdownHtml }}
+
+    {% include 'hiccup/_error/occurrence' with pane only %}
+
+    {% for panel in panels %}
+        <section class="pane hc-panel" aria-labelledby="hc-panel-{{ loop.index }}">
+            <h2 id="hc-panel-{{ loop.index }}">{{ panel.title }}</h2>
+            {{ panel.html|raw }}
+        </section>
+    {% endfor %}
+{% endblock %}
+
+{% block details %}
+    {% include 'hiccup/_error/details' with {
+        error: error,
+        blamedVersion: blamedVersion,
+        blamed: blamed,
+        issueUrl: issueUrl,
+    } only %}
+
+    {% set activityEntries = [] %}
+    {% for entry in activity %}
+        {% switch entry.action %}
+            {% case 'first-seen' %}{% set label = 'First seen'|t('hiccup') %}
+            {% case 'alert-sent' %}{% set label = 'Alert emailed'|t('hiccup') %}
+            {% case 'slack-alert-sent' %}{% set label = 'Alert posted to Slack'|t('hiccup') %}
+            {% case 'reopened' %}{% set label = 'Reopened'|t('hiccup') %}
+            {% case 'resolved' %}{% set label = 'Resolved'|t('hiccup') %}
+            {% case 'unresolved' %}{% set label = 'Marked unresolved'|t('hiccup') %}
+            {% case 'snoozed' %}
+                {% if entry.until ?? null %}
+                    {% set label = 'Snoozed until {date}'|t('hiccup', { date: hiccupCompactTime(entry.until) }) %}
+                {% else %}
+                    {% set length = snoozeLabels[entry.detail] ?? (entry.detail matches '/^\\d+$/' ? '{count, plural, =1{# hour} other{# hours}}'|t('hiccup', { count: entry.detail }) : entry.detail) %}
+                    {% set label = 'Snoozed for {length}'|t('hiccup', { length: length }) %}
+                {% endif %}
+            {% case 'issue-created' %}{% set label = entry.detail ? 'Issue {number} created'|t('hiccup', { number: entry.detail }) : 'Issue created'|t('hiccup') %}
+            {% case 'issue-reopened' %}{% set label = entry.detail ? 'Issue {number} reopened'|t('hiccup', { number: entry.detail }) : 'Issue reopened'|t('hiccup') %}
+            {% default %}{% set label = entry.action %}
+        {% endswitch %}
+        {% set activityEntries = activityEntries|merge([{
+            entry: entry,
+            label: label,
+            by: entry.action == 'reopened'
+                ? 'by a new occurrence'|t('hiccup')
+                : ((entry.via ?? null) == 'mcp'
+                    ? (entry.userName ? 'through MCP by {name}'|t('hiccup', { name: entry.userName }) : 'through MCP'|t('hiccup'))
+                    : (entry.userName ? 'by {name}'|t('hiccup', { name: entry.userName }) : '')),
+        }]) %}
+    {% endfor %}
+
+    <section class="hc-sidebar-section hc-activity-section" aria-labelledby="hc-activity-heading">
+        <h2 id="hc-activity-heading" class="h6 hc-sidebar-heading">{{ 'Activity'|t('hiccup') }}</h2>
+        {% if activityEntries is empty %}
+            <div class="meta hc-activity-empty">
+                <p class="light">{{ 'Nothing yet.'|t('hiccup') }}</p>
+            </div>
+        {% else %}
+            <ol class="meta hc-activity">
+                {% for item in activityEntries %}
+                    <li class="field" data-hc-activity="{{ item.entry.action }}">
+                        <div class="heading">
+                            <span class="hc-activity-action">{{ item.label }}</span>
+                            {% if item.by %}<span class="light hc-activity-by">{{ item.by }}</span>{% endif %}
+                        </div>
+                        <div class="input hc-activity-time">{{ time.compact(item.entry.date) }}</div>
+                        {% if item.entry.note %}<blockquote class="hc-note">{{ item.entry.note }}</blockquote>{% endif %}
+                    </li>
+                {% endfor %}
+            </ol>
+        {% endif %}
+    </section>
+{% endblock %}

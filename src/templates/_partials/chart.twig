@@ -1,0 +1,224 @@
+{% set story = story ?? null %}
+{% set page = page ?? false %}
+{% set note = note ?? null %}
+{% set hintId = hintId ?? 'hc-chart-hint' %}
+{% set hourly = timeline.unit == 'hour' %}
+{% set split = timeline.buckets|filter(bucket => bucket.count > 0 and bucket.people is not null)|length > 0 %}
+{% set scale = max(timeline.max, 1) %}
+{% set bucketSeconds = hourly ? 3600 : 86400 %}
+{% set resolvedStamp = story and story.resolvedAt ? story.resolvedAt.getTimestamp() : null %}
+{% set reopenedStamp = story and story.reopenedAt ? story.reopenedAt.getTimestamp() : null %}
+{% set captionParts = [caption] %}
+{% set midTick = (timeline.max / 2)|round(0, 'floor') %}
+{% set ticks = [0]|merge(midTick > 0 and midTick < timeline.max ? [midTick] : [])|merge(timeline.max > 0 ? [timeline.max] : []) %}
+{% set seriesLabels = {
+    people: 'People'|t('hiccup'),
+    bots: 'Bots'|t('hiccup'),
+    system: 'Console, queue or log'|t('hiccup'),
+    unclassified: 'Not classified'|t('hiccup'),
+} %}
+
+{% set rows = [] %}
+{% for bucket in timeline.buckets %}
+    {% set start = bucket.start.getTimestamp() %}
+    {% set events = [] %}
+    {% if resolvedStamp is not null and resolvedStamp >= start and resolvedStamp < start + bucketSeconds %}
+        {% set events = events|merge(['Resolved'|t('hiccup')]) %}
+    {% endif %}
+    {% if reopenedStamp is not null and reopenedStamp >= start and reopenedStamp < start + bucketSeconds %}
+        {% set events = events|merge(['Reopened'|t('hiccup')]) %}
+    {% endif %}
+    {% set axis = hourly ? hiccupCompactTime(bucket.start) : hiccupCompactDay(bucket.start, 'UTC') %}
+    {% set label = axis %}
+    {% if loop.last and not page %}
+        {% set label = hourly ? '{hour} (hour so far)'|t('hiccup', { hour: axis }) : 'Today, {day} (UTC day so far)'|t('hiccup', { day: axis }) %}
+    {% endif %}
+    {% if bucket.people is not null %}
+        {% set system = min(bucket.system ?? 0, max(bucket.count - bucket.people - bucket.bots, 0)) %}
+        {% set parts = {
+            people: bucket.people,
+            bots: bucket.bots,
+            system: system,
+            unclassified: max(bucket.count - bucket.people - bucket.bots - system, 0),
+        } %}
+    {% else %}
+        {% set parts = { people: 0, bots: 0, system: 0, unclassified: 0 } %}
+    {% endif %}
+    {% set readoutParts = ['{count, plural, =0{no occurrences} =1{# occurrence} other{# occurrences}}'|t('hiccup', { count: bucket.count })] %}
+    {% if bucket.count > 0 and bucket.people is not null %}
+        {% set readoutParts = readoutParts|merge([
+            parts.people ? '{count} from people'|t('hiccup', { count: parts.people|number }) : null,
+            parts.bots ? '{count} from bots'|t('hiccup', { count: parts.bots|number }) : null,
+            parts.system ? '{count} from console, queue or log'|t('hiccup', { count: parts.system|number }) : null,
+            parts.unclassified ? '{count} not classified'|t('hiccup', { count: parts.unclassified|number }) : null,
+        ]|filter) %}
+    {% endif %}
+    {% set readout = '{label}: {values}'|t('hiccup', { label: label, values: readoutParts|merge(events)|join(', ') }) %}
+    {% set rows = rows|merge([{ bucket: bucket, label: label, axis: axis, events: events, readout: readout, parts: parts }]) %}
+{% endfor %}
+{% set totals = {
+    people: rows|reduce((sum, row) => sum + row.parts.people, 0),
+    bots: rows|reduce((sum, row) => sum + row.parts.bots, 0),
+    system: rows|reduce((sum, row) => sum + row.parts.system, 0),
+    unclassified: rows|reduce((sum, row) => sum + row.parts.unclassified, 0),
+} %}
+{% set total = timeline.buckets|reduce((sum, bucket) => sum + bucket.count, 0) %}
+{% set seriesShown = ['people', 'bots', 'system', 'unclassified']|filter(key => totals[key] > 0) %}
+{% set hasEvents = resolvedStamp is not null or reopenedStamp is not null %}
+{% if hourly %}
+    {% set series = split ? 'Occurrences per hour, by visitor type'|t('hiccup') : 'Occurrences per hour'|t('hiccup') %}
+{% else %}
+    {% set series = split ? 'Occurrences per day, by visitor type'|t('hiccup') : 'Occurrences per day'|t('hiccup') %}
+{% endif %}
+{% set helpParts = [] %}
+{% if split and 'people' in seriesShown %}
+    {% set helpParts = helpParts|merge(['People are signed-in and likely-human visitors.'|t('hiccup')]) %}
+{% endif %}
+{% if split and 'bots' in seriesShown %}
+    {% set helpParts = helpParts|merge(['Bots include possible bots.'|t('hiccup')]) %}
+{% endif %}
+{% if split and 'unclassified' in seriesShown %}
+    {% set helpParts = helpParts|merge(['Not classified covers occurrences whose daily count has no visitor type, such as those counted before visitors were classified.'|t('hiccup')]) %}
+{% endif %}
+{% if note %}
+    {% set helpParts = helpParts|merge([note]) %}
+{% endif %}
+
+{% set lastIndex = rows|length - 1 %}
+{% if page %}
+    {% set axisIndexes = [0, (lastIndex / 2)|round, lastIndex]|unique|values %}
+{% else %}
+    {% set axisIndexes = [0, (lastIndex / 3)|round, (lastIndex * 2 / 3)|round, lastIndex]|unique|values %}
+{% endif %}
+
+<figure class="hc-chart-figure {{ page ? 'hc-chart-figure--page' : 'hc-chart-figure--compact' }}">
+    {% if page %}
+        <figcaption class="hc-chart-caption hc-chart-head">
+            <span class="hc-chart-caption-text">{{ captionParts|join(' ') }}</span>
+            <span class="hc-chart-legend" data-hc-chart-totals>
+                {% if split %}
+                    {% for key in seriesShown %}
+                        <span data-hc-chart-legend="{{ key }}"><span class="hc-chart-swatch hc-chart-swatch--{{ key }}"></span>{{ seriesLabels[key] }} <strong>{{ totals[key]|number }}</strong></span>
+                    {% endfor %}
+                {% else %}
+                    <span data-hc-chart-legend="total"><span class="hc-chart-swatch hc-chart-swatch--total"></span>{{ 'Occurrences'|t('hiccup') }} <strong>{{ total|number }}</strong></span>
+                {% endif %}
+                {% if hasEvents %}
+                    <span data-hc-chart-legend="event"><span class="hc-chart-swatch hc-chart-swatch--event"></span>{{ 'Resolved or reopened'|t('hiccup') }}</span>
+                {% endif %}
+            </span>
+        </figcaption>
+    {% endif %}
+    <div class="hc-chart-plot" style="--hc-chart-tick-chars: {{ timeline.max|number|length }}">
+        <div class="hc-chart-grid" aria-hidden="true">
+            {% for tick in ticks %}
+                <span class="hc-chart-gridline" style="bottom: {{ (tick / scale * 100)|round(2) }}%"><span class="hc-chart-tick">{{ tick|number }}</span></span>
+            {% endfor %}
+        </div>
+        <div class="hc-chart{{ split ? ' hc-chart--split' }}" role="group" aria-label="{{ '{series}. The same counts are in the table that follows.'|t('hiccup', { series: series }) }}" style="--hc-chart-cols: {{ rows|length }}" data-hc-chart>
+            {% for row in rows %}
+                {% set bucket = row.bucket %}
+                <div class="hc-chart-col{{ row.events is not empty ? ' hc-chart-col--event' }}{{ bucket.count == 0 ? ' hc-chart-col--empty' }}" aria-hidden="true" data-hc-chart-readout="{{ row.readout }}">
+                    {% if bucket.people is not null %}
+                        {% for key in ['unclassified', 'system', 'bots', 'people'] %}
+                            {% if row.parts[key] %}<span class="hc-chart-bar hc-chart-bar--{{ key }}" style="height: {{ (row.parts[key] / scale * 100)|round(2) }}%"></span>{% endif %}
+                        {% endfor %}
+                    {% elseif bucket.count %}
+                        <span class="hc-chart-bar hc-chart-bar--total" style="height: {{ (bucket.count / scale * 100)|round(2) }}%"></span>
+                    {% endif %}
+                    {% if row.events is not empty %}<span class="hc-chart-marker"></span>{% endif %}
+                </div>
+            {% endfor %}
+        </div>
+        <div class="hc-chart-axis" aria-hidden="true">
+            {% for index in axisIndexes %}
+                {% set edge = loop.first ? ' hc-chart-axis-label--start' : (loop.last ? ' hc-chart-axis-label--end' : ' hc-chart-axis-label--mid') %}
+                {% if index == lastIndex and not hourly %}
+                    {% set axisLabel = page ? 'Today (UTC)'|t('hiccup') : 'Today'|t('hiccup') %}
+                {% elseif index == lastIndex and page %}
+                    {% set axisLabel = 'Now'|t('hiccup') %}
+                {% else %}
+                    {% set axisLabel = rows[index].axis %}
+                {% endif %}
+                <span class="hc-chart-axis-label{{ edge }}" style="--hc-chart-at: {{ ((index + 0.5) / rows|length * 100)|round(2) }}%">{{ axisLabel }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% set hintText = hourly ? 'Hover over a bar, or focus the chart and use the arrow keys, to read each hour.'|t('hiccup') : 'Hover over a bar, or focus the chart and use the arrow keys, to read each day.'|t('hiccup') %}
+    {% if not page %}
+        {% set keyHelp = [
+            'People are signed-in and likely-human visitors.'|t('hiccup'),
+            'Bots are known bots and possible bots.'|t('hiccup'),
+            'Other counts occurrences in console commands, queue jobs and logged errors, which have no visitor.'|t('hiccup'),
+            'Not classified covers occurrences whose daily count has no visitor type, such as those counted before visitors were classified.'|t('hiccup'),
+        ]
+            |merge(note ? [note] : [])
+            |merge([hourly ? 'The last bar covers the current hour so far.'|t('hiccup') : 'Days run from midnight to midnight UTC. Today is a partial day, so its bar and the figures count only what came in so far.'|t('hiccup')])
+            |merge([hintText]) %}
+        {% set hintText = keyHelp|join(' ') %}
+    {% endif %}
+    <p class="hc-chart-readout" aria-live="polite" data-hc-chart-output hidden></p>
+    <p class="hc-chart-hint visually-hidden" id="{{ hintId }}" data-hc-chart-hint hidden>{{ hintText }}</p>
+    {% if page and helpParts is not empty %}
+        <p class="hc-chart-note" data-hc-chart-note>{{ helpParts|join(' ') }}</p>
+    {% endif %}
+    {% if not page %}
+        <figcaption class="hc-chart-caption">
+            <span class="visually-hidden">{{ captionParts|join(' ') }}</span>
+            <span class="hc-chart-key">
+                {% if split or hasEvents %}
+                    <ul class="hc-chart-legend" role="list" data-hc-chart-totals>
+                        {% for key in split ? seriesShown : [] %}
+                            <li data-hc-chart-legend="{{ key }}">
+                                <span class="hc-chart-swatch hc-chart-swatch--{{ key }}"></span>
+                                {{- key == 'system' ? 'Other'|t('hiccup') : seriesLabels[key] -}}
+                                {%- if key == 'system' %}<span class="visually-hidden"> ({{ 'console, queue or log'|t('hiccup') }})</span>{% endif %}
+                                <strong>{{ totals[key]|number }}</strong>
+                            </li>
+                        {% endfor %}
+                        {% if hasEvents %}
+                            <li data-hc-chart-legend="event"><span class="hc-chart-swatch hc-chart-swatch--event"></span>{{ 'Resolved or reopened'|t('hiccup') }}</li>
+                        {% endif %}
+                    </ul>
+                {% endif %}
+                <span class="info" data-hc-chart-note>{{ hintText }}</span>
+            </span>
+        </figcaption>
+    {% endif %}
+
+    <div class="visually-hidden">
+        <table data-hc-chart-table>
+            <caption>{{ captionParts|join(' ') }}</caption>
+            <thead>
+                <tr>
+                    {% if hourly %}
+                        <th scope="col">{{ 'Hour ({zone})'|t('hiccup', { zone: hiccupZoneLabel() }) }}</th>
+                    {% else %}
+                        <th scope="col">{{ 'Day (UTC)'|t('hiccup') }}</th>
+                    {% endif %}
+                    <th scope="col">{{ 'Occurrences'|t('hiccup') }}</th>
+                    {% if split %}
+                        {% for key in seriesShown %}
+                            <th scope="col">{{ seriesLabels[key] }}</th>
+                        {% endfor %}
+                    {% endif %}
+                    <th scope="col">{{ 'Events'|t('hiccup') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <th scope="row">{{ row.label }}</th>
+                        <td>{{ row.bucket.count|number }}</td>
+                        {% if split %}
+                            {% for key in seriesShown %}
+                                <td>{{ row.parts[key]|number }}</td>
+                            {% endfor %}
+                        {% endif %}
+                        <td>{{ row.events|join(', ') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</figure>

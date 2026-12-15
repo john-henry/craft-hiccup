@@ -1,0 +1,136 @@
+{% import 'hiccup/_partials/time' as time %}
+
+{% if widget.period == '24h' %}
+    {% set periodText = 'in the last 24 hours'|t('hiccup') %}
+    {% set periodShort = '24 hours'|t('hiccup') %}
+    {% set chartCaption = 'Occurrences per hour over the last 24 hours, {zone}.'|t('hiccup', { zone: hiccupZoneLabel() }) %}
+{% else %}
+    {% set periodText = 'in the last {days} days'|t('hiccup', { days: { '7d': 7, '30d': 30 }[widget.period] }) %}
+    {% set periodShort = '{days} days'|t('hiccup', { days: { '7d': 7, '30d': 30 }[widget.period] }) %}
+    {% set chartCaption = 'Occurrences per day over the last {days} days (UTC days).'|t('hiccup', { days: data.chart.buckets|length }) %}
+{% endif %}
+
+{% set listHeading = {
+    new: 'Recent errors',
+    count: 'Most frequent',
+    recent: 'Most recent',
+}[widget.order]|t('hiccup') %}
+{% set listCaption = {
+    new: 'seen {period}, new and reopened first',
+    count: 'seen {period}, most frequent first',
+    recent: 'seen {period}, most recent first',
+}[widget.order]|t('hiccup', { period: periodText }) %}
+
+{% set buckets = data.chart.buckets %}
+{% set showChart = widget.showChart and buckets|reduce((sum, bucket) => sum + bucket.count, 0) > 0 %}
+
+<div class="hc-widget" id="{{ idPrefix }}">
+    {% if filterLabels is not empty %}
+        <p class="hc-widget-filters light" data-hc-widget-filters>{{ 'Filtered to: {filters}'|t('hiccup', { filters: filterLabels|join(' · ') }) }}</p>
+    {% endif %}
+
+    <dl class="hc-widget-figures" data-hc-widget-figures>
+        <div class="hc-widget-figure" data-hc-widget-figure="unresolved">
+            <dt>{{ 'Unresolved'|t('hiccup') }}</dt>
+            <dd>
+                {%- if unresolvedUrl -%}
+                    <a href="{{ unresolvedUrl }}" data-hc-widget-link="unresolved">
+                        {{- data.unresolvedCount|number -}}
+                        <span class="visually-hidden"> {{ 'unresolved in total'|t('hiccup') }}</span>
+                    </a>
+                {%- else -%}
+                    {{ data.unresolvedCount|number }}
+                {%- endif -%}
+            </dd>
+        </div>
+        <div class="hc-widget-figure" data-hc-widget-figure="new">
+            <dt>
+                <span aria-hidden="true">{{ 'New'|t('hiccup') }} <span class="nowrap">· {{ periodShort }}</span></span>
+                <span class="visually-hidden">{{ 'New {period}'|t('hiccup', { period: periodText }) }}</span>
+            </dt>
+            <dd>
+                {%- if newUrl -%}
+                    <a href="{{ newUrl }}" title="{{ 'Unresolved errors, newest first'|t('hiccup') }}" data-hc-widget-link="new">
+                        {{- data.newCount|number -}}
+                        <span class="visually-hidden"> {{ 'new {period} (unresolved errors, newest first)'|t('hiccup', { period: periodText }) }}</span>
+                    </a>
+                {%- else -%}
+                    {{ data.newCount|number }}
+                {%- endif -%}
+            </dd>
+        </div>
+        <div class="hc-widget-figure" data-hc-widget-figure="occurrences">
+            <dt>
+                <span aria-hidden="true">{{ 'Occurrences'|t('hiccup') }} <span class="nowrap">· {{ periodShort }}</span></span>
+                <span class="visually-hidden">{{ 'Occurrences {period}'|t('hiccup', { period: periodText }) }}</span>
+            </dt>
+            <dd>{{ data.occurrenceCount|number }}</dd>
+        </div>
+    </dl>
+
+    {% if showChart %}
+        {% include 'hiccup/_partials/chart' with {
+            timeline: {
+                unit: data.chart.unit,
+                buckets: buckets,
+                max: max(buckets|column('count')),
+            },
+            caption: chartCaption,
+            story: null,
+            hintId: idPrefix ~ '-chart-hint',
+        } only %}
+        {% js %}
+            window.Hiccup && window.Hiccup.initTrace && window.Hiccup.initTrace(document.getElementById({{ idPrefix|json_encode|raw }}));
+        {% endjs %}
+    {% endif %}
+
+    {% if widget.limit > 0 and data.errors is empty %}
+        <p class="hc-widget-empty light" data-hc-widget-empty>
+            {{- widget.order == 'new' ? 'No new errors {period}.'|t('hiccup', { period: periodText }) : 'No errors {period}.'|t('hiccup', { period: periodText }) -}}
+        </p>
+    {% elseif data.errors is not empty %}
+        <h3 class="h6 hc-widget-list-heading" id="{{ idPrefix }}-caption" data-hc-widget-caption>
+            {{- listHeading -}}
+            <span class="visually-hidden">, {{ listCaption }}</span>
+        </h3>
+        <ol class="hc-widget-list" role="list" aria-labelledby="{{ idPrefix }}-caption">
+            {% for error in data.errors %}
+                <li class="hc-widget-error" data-hc-widget-error>
+                    <div class="hc-widget-title">
+                        <a class="hc-widget-message" href="{{ error.url }}">{{ error.heading }}</a>
+                        {%- if error.state == 'reopened' %}
+                            <span class="hc-chip hc-chip--reopened" data-hc-widget-state="reopened">{{ 'Reopened'|t('hiccup') }}</span>
+                        {%- elseif error.state == 'new' %}
+                            <span class="hc-chip hc-chip--new" data-hc-widget-state="new">
+                                {{- 'New'|t('hiccup') -}}
+                                <span class="visually-hidden"> {{ periodText }}</span>
+                            </span>
+                        {%- endif %}
+                    </div>
+                    <div class="hc-widget-meta light" data-hc-widget-meta>
+                        <span data-hc-widget-class>{{ error.classLabel }}</span>
+                        {%- if error.location %} · <span data-hc-widget-location>{{ error.location }}</span>{% endif %}
+                    </div>
+                    {% if error.periodCount > 0 %}
+                        <div class="hc-widget-count" data-hc-widget-count>
+                            {{- error.periodCount|number -}}
+                            <span class="visually-hidden"> {{ '{count, plural, =1{occurrence} other{occurrences}} {period}'|t('hiccup', { count: error.periodCount, period: periodText }) }}</span>
+                        </div>
+                    {% endif %}
+                    <div class="hc-widget-seen light" data-hc-widget-seen>
+                        <span class="visually-hidden">{{ 'Last seen'|t('hiccup') }} </span>
+                        {{- time.relative(error.lastSeen, true) -}}
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+
+    <p class="hc-widget-footer">
+        <a class="go" href="{{ inboxUrl }}" data-hc-widget-link="inbox">
+            {{- unresolvedUrl
+                ? '{count, plural, =0{Open the inbox} =1{View the unresolved error} other{View all # unresolved errors}}'|t('hiccup', { count: data.unresolvedCount })
+                : 'View unresolved errors from every source'|t('hiccup') -}}
+        </a>
+    </p>
+</div>

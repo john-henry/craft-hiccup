@@ -1,0 +1,216 @@
+{% set prefix = prefix ?? 'hc-exception' %}
+{% set forOccurrence = forOccurrence ?? false %}
+{% set traceShown = traceShown ?? true %}
+{% set statement = exception.statement %}
+{% set sql = exception.sql %}
+{% set location = forOccurrence ? null : exception.location %}
+{% set call = forOccurrence or not traceShown ? null : (exception.call ?? null) %}
+{% set raisedIn = forOccurrence ? null : (raisedIn ?? null) %}
+{% set sourceChange = forOccurrence ? null : (sourceChange ?? null) %}
+{% set showFacts = not forOccurrence and (exception.class or exception.codes or location or call or raisedIn) %}
+{% set chainFolded = exception.chainFolded ?? false %}
+{% set traceLabel = ', go to {section}'|t('hiccup', { section: 'Stack trace'|t('hiccup') }) %}
+
+{% if exception.lead or exception.tail %}
+    {% set messageBlock %}
+        <div id="{{ prefix }}-message" class="hc-exception-message" data-hc-exception-message>
+            {%- if exception.lead %}<p class="hc-exception-lead{{ exception.leadIsCode ? ' hc-exception-lead--code' }}" data-hc-exception-lead>{{ exception.lead }}</p>{% endif -%}
+            {%- if exception.tail %}{{ tag(exception.tailIsCode ? 'pre' : 'p', { class: exception.tailIsCode ? 'hc-exception-tail hc-exception-tail--code' : 'hc-exception-tail', text: exception.tail, data: { 'hc-exception-tail': true } }) }}{% endif -%}
+        </div>
+        <button type="button" class="hc-rows-toggle hc-exception-more" aria-expanded="true" aria-controls="{{ prefix }}-message" data-hc-clamp-toggle data-hc-label-closed="{{ 'Show full message'|t('hiccup') }}" data-hc-label-open="{{ 'Show less'|t('hiccup') }}" hidden>{{ 'Show less'|t('hiccup') }}</button>
+    {% endset %}
+{% endif %}
+
+{% set chainList %}
+    {% if exception.chain %}
+        <h3 id="{{ prefix }}-chain-heading" class="hc-exception-subhead">{{ 'Caused by'|t('hiccup') }}</h3>
+        <ol class="hc-exception-links" aria-labelledby="{{ prefix }}-chain-heading">
+            {% for link in exception.chain %}
+                <li class="hc-exception-link" data-hc-chain-link>
+                    {% set row %}
+                        <code class="hc-exception-link-class">{{ link.class }}</code>
+                        {%- if link.summary %} <span class="hc-exception-link-summary">{{ link.summary }}</span>{% elseif link.repeats %} <span class="light hc-exception-link-summary">{{ 'Same message as above'|t('hiccup') }}</span>{% endif -%}
+                        {%- if chainFolded and link.file %} <code class="light hc-exception-link-file">{{ link.file }}{{ link.line ? ':' ~ link.line }}</code>
+                        {%- elseif link.short %} <code class="light hc-exception-link-file">{{ link.short }}</code>{% endif -%}
+                    {% endset %}
+                    {% if link.message and not chainFolded %}
+                        <details class="hc-exception-disclosure">
+                            <summary>{{ row }}</summary>
+                            <pre class="hc-exception-raw">{{ link.message }}</pre>
+                            {% if link.file %}<p class="light hc-exception-raw-file"><code>{{ link.file }}{{ link.line ? ':' ~ link.line }}</code></p>{% endif %}
+                        </details>
+                    {% else %}
+                        <div class="hc-exception-link-row">{{ row }}</div>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% endif %}
+{% endset %}
+
+{% if forOccurrence %}
+    <div class="hc-exception hc-exception--occurrence" data-hc-exception="{{ exception.mode }}">
+        <h3 class="visually-hidden">{{ 'This occurrence’s message'|t('hiccup') }}</h3>
+{% else %}
+    <section class="pane hc-exception" id="{{ prefix }}" aria-labelledby="{{ prefix }}-heading" data-hc-exception="{{ exception.mode }}">
+        <h2 id="{{ prefix }}-heading" class="visually-hidden">{{ 'Exception details'|t('hiccup') }}</h2>
+{% endif %}
+
+    {% if exception.condition or messageBlock is defined or statement or exception.details %}
+        <div class="hc-exception-part hc-exception-what">
+            {% if exception.condition %}
+                <p class="hc-exception-condition" data-hc-exception-condition>{{ exception.condition }}</p>
+            {% endif %}
+            {{ messageBlock ?? '' }}
+            {% if statement %}
+                <p class="hc-exception-statement" data-hc-exception-statement>
+                    {%- set table = statement.table ? tag('code', { text: statement.table }) : null -%}
+                    {%- if not table -%}
+                        {{ '{operation} statement'|t('hiccup', { operation: tag('code', { text: statement.operation }) })|raw }}
+                    {%- elseif statement.operation in ['INSERT', 'REPLACE'] -%}
+                        {{ '{operation} into {table}'|t('hiccup', { operation: tag('code', { text: statement.operation }), table: table })|raw }}
+                    {%- elseif statement.operation == 'DELETE' -%}
+                        {{ '{operation} from {table}'|t('hiccup', { operation: tag('code', { text: statement.operation }), table: table })|raw }}
+                    {%- else -%}
+                        {{ '{operation} on {table}'|t('hiccup', { operation: tag('code', { text: statement.operation }), table: table })|raw }}
+                    {%- endif -%}
+                    {%- if statement.clue and statement.column %}
+                        <span class="hc-exception-clue" data-hc-exception-clue>
+                            {%- if statement.row -%}
+                                {{ 'The database’s message names column {column}, row {row}'|t('hiccup', { column: tag('code', { text: statement.column }), row: statement.row })|raw }}
+                            {%- else -%}
+                                {{ 'The database’s message names column {column}'|t('hiccup', { column: tag('code', { text: statement.column }) })|raw }}
+                            {%- endif -%}
+                        </span>
+                    {%- elseif statement.clue and statement.key %}
+                        <span class="hc-exception-clue" data-hc-exception-clue>{{ 'The database’s message names key {key}'|t('hiccup', { key: tag('code', { text: statement.key }) })|raw }}</span>
+                    {%- endif -%}
+                </p>
+            {% endif %}
+            {% if exception.details %}
+                <p class="hc-exception-details" data-hc-exception-details>{{ exception.details|join("\n") }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if showFacts %}
+        <div class="hc-exception-part">
+            <dl class="hc-exception-facts" data-hc-exception-facts>
+                {% if call %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="method">
+                        <dt>{{ 'Method'|t('hiccup') }}</dt>
+                        <dd><code title="{{ call.title }}">{{ call.method }}</code></dd>
+                    </div>
+                {% endif %}
+                {% if exception.class %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="class">
+                        <dt>{{ 'Exception class'|t('hiccup') }}</dt>
+                        <dd><code>{{ exception.class }}</code></dd>
+                    </div>
+                {% endif %}
+                {% if exception.codes %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="codes">
+                        <dt>{{ 'Codes'|t('hiccup') }}</dt>
+                        <dd>
+                            <ul class="hc-exception-codes" role="list" data-hc-exception-codes>
+                                {% for code in exception.codes %}
+                                    <li><code>{{ code }}</code></li>
+                                {% endfor %}
+                            </ul>
+                        </dd>
+                    </div>
+                {% endif %}
+                {% if raisedIn %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="raised-in">
+                        <dt>{{ 'Raised in'|t('hiccup') }}</dt>
+                        <dd>{{ raisedIn }}</dd>
+                    </div>
+                {% endif %}
+                {% if call and call.file and not (location and call.file == location.file and call.line == location.line) %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="called-from">
+                        <dt>{{ 'Called from'|t('hiccup') }}</dt>
+                        <dd>
+                            {%- set where -%}<code>{{ call.file }}{{ call.line ? ':' ~ call.line }}</code>{%- endset -%}
+                            {%- if traceShown -%}
+                                <a href="#hc-trace-heading" data-hc-trace-link data-file="{{ call.file }}" data-line="{{ call.line }}">{{ where }}<span class="visually-hidden">{{ traceLabel }}</span></a>
+                            {%- else -%}
+                                {{ where }}
+                            {%- endif -%}
+                        </dd>
+                    </div>
+                {% endif %}
+                {% if location %}
+                    <div class="hc-exception-fact" data-hc-exception-fact="location" data-hc-exception-location>
+                        <dt>{{ location.template ? 'Template'|t('hiccup') : 'File'|t('hiccup') }}</dt>
+                        <dd>
+                            {%- set where -%}
+                                {%- if location.template -%}
+                                    {{ '{name}, line {line}'|t('hiccup', { name: tag('code', { text: location.template }), line: location.line })|raw }}
+                                {%- else -%}
+                                    <code>{{ location.file }}{{ location.line ? ':' ~ location.line }}</code>
+                                {%- endif -%}
+                            {%- endset -%}
+                            {%- if traceShown -%}
+                                <a href="#hc-trace-heading" data-hc-trace-link data-file="{{ location.file }}" data-line="{{ location.line }}">{{ where }}<span class="visually-hidden">{{ traceLabel }}</span></a>
+                            {%- else -%}
+                                {{ where }}
+                            {%- endif -%}
+                            {%- if sourceChange %}
+                                <p class="hc-code-warning hc-exception-source" data-hc-source-change>{{ 'Source may have changed since this occurrence.'|t('hiccup') }}</p>
+                            {%- endif -%}
+                        </dd>
+                    </div>
+                {% endif %}
+            </dl>
+        </div>
+    {% endif %}
+
+    {% if sql %}
+        <div class="hc-exception-part hc-exception-sql" data-hc-exception-sql>
+            <div class="hc-exception-sql-head">
+                {{ tag(forOccurrence ? 'h4' : 'h3', { class: 'hc-exception-subhead', text: 'SQL statement'|t('hiccup') }) }}
+                {% set copyLabel = 'Copy SQL statement'|t('hiccup') %}
+                <button type="button" class="btn small hc-copy-btn" data-icon="clipboard" data-hc-copy-text="{{ sql.text }}" data-hc-copy-sql aria-label="{{ copyLabel }}" title="{{ copyLabel }}" hidden></button>
+            </div>
+            <pre id="{{ prefix }}-sql" class="hc-exception-code" data-hc-exception-sql-code><code data-hc-clamp-box>{{ sql.html|raw }}</code></pre>
+            <button type="button" class="hc-rows-toggle hc-exception-more" aria-expanded="true" aria-controls="{{ prefix }}-sql" data-hc-clamp-toggle data-hc-label-closed="{{ 'Show full SQL statement'|t('hiccup') }}" data-hc-label-open="{{ 'Show less'|t('hiccup') }}" hidden>{{ 'Show less'|t('hiccup') }}</button>
+            {% if sql.marked %}
+                <p class="light hc-exception-note" data-hc-exception-mark-note>{{ 'Highlighted: column {column}, because the database’s message names it. It’s a clue, not a confirmed cause.'|t('hiccup', { column: statement.column }) }}</p>
+            {% endif %}
+            {% if sql.prepared %}
+                <p class="light hc-exception-note" data-hc-exception-prepared>{{ 'The database couldn’t prepare this statement, so it holds placeholders rather than values.'|t('hiccup') }}</p>
+            {% endif %}
+            {% if sql.truncated %}
+                <p class="light hc-exception-note" data-hc-exception-truncated>{{ 'The stored message was cut at {max, number} characters, so the statement may end early.'|t('hiccup', { max: sql.limit }) }}</p>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    {% if exception.chain and not chainFolded %}
+        <div class="hc-exception-part hc-exception-chain" data-hc-exception-chain>
+            {{ chainList }}
+        </div>
+    {% endif %}
+
+    {% if exception.original %}
+        <div class="hc-exception-part hc-exception-original">
+            <details class="hc-exception-disclosure" data-hc-exception-original>
+                <summary>
+                    {{- 'Original exception message'|t('hiccup') }}
+                    {%- if chainFolded %} <span class="light hc-exception-caused" data-hc-exception-caused>{{ 'Caused by {classes}'|t('hiccup', { classes: exception.chain|map(link => tag('code', { text: link.class }))|join(', ') })|raw }}</span>{% endif -%}
+                </summary>
+                <pre class="hc-exception-raw">{{ exception.original }}</pre>
+                {% if chainFolded %}
+                    <div class="hc-exception-chain" data-hc-exception-chain>
+                        {{ chainList }}
+                    </div>
+                {% endif %}
+            </details>
+        </div>
+    {% endif %}
+
+{% if forOccurrence %}
+    </div>
+{% else %}
+    </section>
+{% endif %}

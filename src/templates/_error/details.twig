@@ -1,0 +1,86 @@
+{% import 'hiccup/_partials/time' as time %}
+
+{% set issueStates = {
+    open: 'open'|t('hiccup'),
+    closed: 'closed'|t('hiccup'),
+} %}
+{% set siteCount = error.siteCount ?? 0 %}
+{% set cpCount = error.cpCount ?? 0 %}
+{% if siteCount > 0 and cpCount > 0 %}
+    {% set area = 'Front end and control panel'|t('hiccup') %}
+{% elseif siteCount > 0 %}
+    {% set area = 'Front end'|t('hiccup') %}
+{% elseif cpCount > 0 %}
+    {% set area = 'Control panel'|t('hiccup') %}
+{% else %}
+    {% set area = null %}
+{% endif %}
+{% set alerts = [
+    error.lastAlertedAt ?? null ? { channel: 'email', date: error.lastAlertedAt, label: 'by email'|t('hiccup') } : null,
+    error.slackAlertedAt ?? null ? { channel: 'slack', date: error.slackAlertedAt, label: 'to Slack'|t('hiccup') } : null,
+]|filter %}
+
+<section class="hc-sidebar-section hc-details" aria-labelledby="hc-details-heading">
+    <h2 id="hc-details-heading" class="h6 hc-sidebar-heading">{{ 'Details'|t('hiccup') }}</h2>
+    <p class="light hc-sidebar-note" data-hc-details-zone>{{ 'Times in {zone}'|t('hiccup', { zone: hiccupZoneLabel() }) }}</p>
+    <dl class="meta hc-facts">
+        {% if error.count <= 1 %}
+            <div class="field">
+                <dt class="heading">{{ 'Occurred'|t('hiccup') }}</dt>
+                <dd class="input" data-hc-fact="occurred">{{ time.compact(error.firstSeen) }}</dd>
+            </div>
+        {% else %}
+            <div class="field">
+                <dt class="heading">{{ 'First seen'|t('hiccup') }}</dt>
+                <dd class="input" data-hc-fact="first-seen">{{ time.compact(error.firstSeen) }}</dd>
+            </div>
+            <div class="field">
+                <dt class="heading">{{ 'Last seen'|t('hiccup') }}</dt>
+                <dd class="input" data-hc-fact="last-seen">{{ time.compact(error.lastSeen) }}</dd>
+            </div>
+        {% endif %}
+        {% if area %}
+            <div class="field">
+                <dt class="heading">{{ 'Area'|t('hiccup') }}</dt>
+                <dd class="input" data-hc-fact="area">{{ area }}</dd>
+            </div>
+        {% endif %}
+        <div class="field">
+            <dt class="heading">{{ 'Raised in'|t('hiccup') }}</dt>
+            <dd class="input">
+                <span data-hc-fact="blamed">{{ blamedVersion ? error.pluginLabel ~ ' ' ~ blamedVersion : error.pluginLabel }}</span>
+                {% if error.plugin and blamed.basis %}
+                    <span class="light hc-fact-note" data-hc-fact="blamed-basis">{{ blamed.basis }}</span>
+                {% endif %}
+                {% if blamed.also %}
+                    <span class="light hc-fact-note" data-hc-fact="blamed-also">{{ blamed.also }}</span>
+                {% endif %}
+            </dd>
+        </div>
+        <div class="field">
+            <dt class="heading">{{ 'Last alert'|t('hiccup') }}</dt>
+            <dd class="input">
+                {% for alert in alerts %}
+                    <span data-hc-fact="alert" data-hc-alert-channel="{{ alert.channel }}">{{ time.compact(alert.date) }} {{ alert.label }}</span>
+                {% else %}
+                    <span data-hc-fact="alert">{{ 'None sent'|t('hiccup') }}</span>
+                {% endfor %}
+            </dd>
+        </div>
+        {% if error.issueNumber %}
+            <div class="field">
+                <dt class="heading">{{ 'Issue'|t('hiccup') }}</dt>
+                <dd class="input" data-hc-fact="issue">
+                    <span>
+                        {%- if issueUrl -%}
+                            <a href="{{ issueUrl }}" target="_blank" rel="noopener noreferrer">#{{ error.issueNumber }}<span class="visually-hidden"> {{ '(opens in a new tab)'|t('hiccup') }}</span></a>
+                        {%- else -%}
+                            #{{ error.issueNumber }}
+                        {%- endif -%}
+                        {%- if error.issueState %}, {{ issueStates[error.issueState] ?? error.issueState }}{% endif -%}
+                    </span>
+                </dd>
+            </div>
+        {% endif %}
+    </dl>
+</section>

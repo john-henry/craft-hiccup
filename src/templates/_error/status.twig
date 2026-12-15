@@ -1,0 +1,48 @@
+{% import 'hiccup/_partials/time' as time %}
+
+{% set byName = story.by ? story.by|e : '' %}
+{% set noteText = story.note ? story.note|e : '' %}
+{% set sentence = null %}
+
+{% if story.state == 'reopened' %}
+    {% set storyIcon = 'rotate-right' %}
+    {% set params = { gap: storyGap, by: byName, note: noteText } %}
+    {% if not storyGap %}
+        {% set sentence = 'Came back after it was resolved.'|t('hiccup') %}
+    {% elseif story.by and story.note %}
+        {% set sentence = 'Came back {gap} after {by} resolved it: “{note}”'|t('hiccup', params) %}
+    {% elseif story.by %}
+        {% set sentence = 'Came back {gap} after {by} resolved it.'|t('hiccup', params) %}
+    {% elseif story.note %}
+        {% set sentence = 'Came back {gap} after it was resolved: “{note}”'|t('hiccup', params) %}
+    {% else %}
+        {% set sentence = 'Came back {gap} after it was resolved.'|t('hiccup', params) %}
+    {% endif %}
+{% elseif story.state == 'resolved' %}
+    {% set storyIcon = 'circle-check' %}
+    {% set params = { time: story.resolvedAt ? time.relative(story.resolvedAt, false, true) : '', by: byName, note: noteText } %}
+    {% if not story.resolvedAt %}
+        {% set sentence = 'Resolved.'|t('hiccup') %}
+    {% elseif story.by and story.note %}
+        {% set sentence = 'Resolved {time} by {by}: “{note}”'|t('hiccup', params) %}
+    {% elseif story.by %}
+        {% set sentence = 'Resolved {time} by {by}.'|t('hiccup', params) %}
+    {% elseif story.note %}
+        {% set sentence = 'Resolved {time}: “{note}”'|t('hiccup', params) %}
+    {% else %}
+        {% set sentence = 'Resolved {time}.'|t('hiccup', params) %}
+    {% endif %}
+{% elseif story.state == 'snoozed' %}
+    {% set storyIcon = 'alarm-snooze' %}
+    {% set sentence = 'Snoozed until {time}.'|t('hiccup', { time: error.snoozedUntil ? time.compact(error.snoozedUntil) : '' }) %}
+{% endif %}
+
+{% if sentence %}
+    <p class="hc-story" data-hc-story="{{ story.state }}">
+        <span class="cp-icon hc-story-icon" aria-hidden="true">{{ iconSvg(storyIcon) }}</span>
+        <span data-hc-story-text>{{ sentence|raw }}</span>
+        {% if story.state in ['resolved', 'snoozed'] %}
+            <a class="hc-story-back" href="{{ cpUrl('hiccup', inboxParams) }}" data-hc-inbox-link="back">{{ 'Back to the inbox'|t('hiccup') }}</a>
+        {% endif %}
+    </p>
+{% endif %}

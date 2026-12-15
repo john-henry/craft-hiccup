@@ -1,0 +1,329 @@
+{% import _self as ww %}
+{% import 'hiccup/_partials/time' as time %}
+{% import 'hiccup/_partials/path' as path %}
+{% import 'hiccup/_partials/email' as email %}
+
+{% set nonWeb = (error.source ?? 'web') != 'web' %}
+{% if nonWeb %}
+    {% set breakdown = breakdown|filter((values, key) => not (values|length == 1 and (values|first) >= error.count)) %}
+{% endif %}
+{% set showUsers = canViewUsers and not (nonWeb and users is empty) %}
+{% set gridKeys = ['path', 'site', 'plan', 'group', 'action', 'form-page'] %}
+{% set lineKeys = ['browser', 'os'] %}
+{% set placedKeys = ['visitor']|merge(gridKeys)|merge(lineKeys) %}
+{% set errorUrl = 'hiccup/errors/' ~ error.id %}
+{% set clearHref = cpUrl(errorUrl) ~ '#hc-occurrence' %}
+{% set kept = kept ?? { total: error.count, users: {}, tags: {} } %}
+{% set userRows = userRows ?? error.userCount ?? 0 %}
+{% set options = {
+    count: error.count,
+    keptTags: kept.tags,
+    maskedTags: maskedTags ?? {},
+    pruned: kept.total < error.count,
+    rowNotes: kept.total > 0 and kept.total < error.count,
+    total: max(error.count, 1),
+    activeFilter: activeFilter ?? 'all',
+    errorUrl: errorUrl,
+    clearHref: clearHref,
+    visibleRows: 5,
+    maxTagLength: constant('johnhenry\\hiccupcore\\Occurrence::MAX_TAG_VALUE_LENGTH'),
+    emptyLabel: '(empty)'|t('hiccup'),
+    missingLabels: {
+        path: 'No page recorded'|t('hiccup'),
+        action: 'No form action recorded'|t('hiccup'),
+        'form-page': 'No form page recorded'|t('hiccup'),
+        plan: 'No plan recorded'|t('hiccup'),
+        site: 'No site recorded'|t('hiccup'),
+        browser: 'No browser recorded'|t('hiccup'),
+        os: 'No OS recorded'|t('hiccup'),
+    },
+} %}
+{% set headings = {
+    path: 'Pages'|t('hiccup'),
+    action: 'Form actions'|t('hiccup'),
+    'form-page': 'Form pages'|t('hiccup'),
+    plan: 'Plans'|t('hiccup'),
+    group: 'User groups'|t('hiccup'),
+    site: 'Sites'|t('hiccup'),
+    browser: 'Browser'|t('hiccup'),
+    os: 'OS'|t('hiccup'),
+} %}
+{% set gridList = gridKeys|filter(key => breakdown[key] is defined)|merge(breakdown|keys|filter(key => (key ~ '') not in placedKeys)) %}
+{% set lineList = lineKeys|filter(key => breakdown[key] is defined) %}
+{% set nothingRecorded = gridList is empty and lineList is empty %}
+{% set usersPruned = showUsers and users is not empty and userRows < error.userCount %}
+
+{% if not (nonWeb and nothingRecorded and not showUsers) %}
+    <section class="pane hc-where-who" id="hc-where-who" aria-labelledby="hc-where-who-heading" data-hc-clear-href="{{ clearHref }}">
+        <h2 id="hc-where-who-heading">{{ 'Impact breakdown'|t('hiccup') }}</h2>
+        {% if error.count > 1 %}
+            <p class="light">{{ 'Shares of all {total} occurrences. Select a row to filter the occurrences below.'|t('hiccup', { total: error.count|number }) }}</p>
+        {% endif %}
+        {% if (options.pruned and not (nothingRecorded and not showUsers)) or usersPruned %}
+            <p class="hc-kept-summary" data-hc-kept-note>
+                {%- if options.pruned -%}
+                    <span>{{ '{total, plural, =1{# recorded occurrence} other{# recorded occurrences}}'|t('hiccup', { total: error.count }) }}</span>
+                    <span aria-hidden="true"> · </span><span class="visually-hidden">, </span>
+                    <span>{{ '{kept, plural, =0{no retained diagnostic records} =1{# retained diagnostic record} other{# retained diagnostic records}}.'|t('hiccup', { kept: kept.total }) }}</span>
+                    {{ ' ' }}<span class="light">
+                        {{- 'Aggregate figures include every recorded occurrence.'|t('hiccup') }}
+                        {{ kept.total == 0 ? 'No occurrence details are kept any more.'|t('hiccup') : 'Details are kept for the newest {kept, number}.'|t('hiccup', { kept: kept.total }) -}}
+                    </span>
+                {%- endif -%}
+                {%- if usersPruned -%}
+                    {{ options.pruned ? ' ' }}<span class="light" data-hc-users-kept>{{ 'Details are kept for {kept, number} of {users, number} signed-in users.'|t('hiccup', { kept: userRows, users: error.userCount }) }}</span>
+                {%- endif -%}
+            </p>
+        {% endif %}
+
+        {% if nothingRecorded and not showUsers %}
+            <p class="light">{{ 'No pages, sites or browsers were recorded for this error.'|t('hiccup') }}</p>
+        {% endif %}
+
+        {% if showUsers %}
+            <div class="hc-ww-section hc-users" id="hc-affected-users">
+                <h3 id="hc-users-heading">{{ 'Affected users'|t('hiccup') }}</h3>
+                {% if users is empty and error.userCount > 0 %}
+                    <p data-hc-no-users>{{ '{users, plural, =1{# signed-in user was recorded, but their details are no longer kept.} other{# signed-in users were recorded, but their details are no longer kept.}}'|t('hiccup', { users: error.userCount }) }}</p>
+                {% elseif users is empty %}
+                    <p data-hc-no-users>{{ 'No signed-in users'|t('hiccup') }}</p>
+                {% else %}
+                    <p class="light" data-hc-users-subline>
+                        {{- '{users, plural, =1{# signed-in user} other{# signed-in users}}, {anonymous, plural, =0{no anonymous web occurrences} =1{# anonymous web occurrence} other{# anonymous web occurrences}}. Sorted by occurrences.'|t('hiccup', {
+                            users: error.userCount,
+                            anonymous: error.anonymousCount,
+                        }) -}}
+                    </p>
+                    <div class="hc-table-scroll">
+                        <table class="data fullwidth" aria-labelledby="hc-users-heading">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ 'User'|t('hiccup') }}</th>
+                                    {% if showGroups %}
+                                        <th scope="col">{{ 'Group'|t('hiccup') }}</th>
+                                    {% endif %}
+                                    {% if showPlan %}
+                                        <th scope="col">{{ 'Plan'|t('hiccup') }}</th>
+                                    {% endif %}
+                                    <th scope="col" class="hc-rank-num">{{ 'Occurrences'|t('hiccup') }}</th>
+                                    {% if options.rowNotes %}
+                                        <th scope="col" class="hc-rank-num">{{ 'Details retained'|t('hiccup') }}</th>
+                                    {% endif %}
+                                    <th scope="col">{{ 'Last page'|t('hiccup') }}</th>
+                                    <th scope="col">{{ 'Last seen'|t('hiccup') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="hc-users-list">
+                                {% for user in users %}
+                                    {% set userLabel = user.deleted ? 'Deleted user #{id}'|t('hiccup', { id: user.userId }) : user.name %}
+                                    {% set userFilter = 'user:' ~ user.userId %}
+                                    {% set selected = userFilter == options.activeFilter %}
+                                    {% set filterHref = cpUrl(errorUrl, { occurrences: userFilter }) ~ '#hc-occurrence' %}
+                                    {% set userKept = kept.users[user.userId] ?? 0 %}
+                                    <tr data-hc-filter-row{% if selected %} class="hc-filtering"{% endif %}{% if loop.index > options.visibleRows %} data-hc-rows-more{% endif %}>
+                                        <th scope="row">
+                                            {% if user.deleted %}
+                                                {{ userLabel }}
+                                            {% else %}
+                                                <div class="hc-user">
+                                                    <span class="hc-thumb" aria-hidden="true">{{ user.thumbHtml|raw }}</span>
+                                                    <div>
+                                                        {{ user.name }}
+                                                        <div class="light">{{ email.wrap(user.email) }}</div>
+                                                    </div>
+                                                </div>
+                                            {% endif %}
+                                        </th>
+                                        {% if showGroups %}
+                                            <td>{{ user.groups|map(handle => (craft.app.userGroups.getGroupByHandle(handle).name ?? handle))|join(', ') }}</td>
+                                        {% endif %}
+                                        {% if showPlan %}
+                                            <td>{{ user.plan ?? '' }}</td>
+                                        {% endif %}
+                                        <td class="hc-rank-num"><a href="{{ selected ? clearHref : filterHref }}" data-hc-filter-link data-hc-filter-value="{{ userFilter }}" data-hc-filter-href="{{ filterHref }}"{% if selected %} aria-current="true"{% endif %} aria-label="{{ '{user}: {count, plural, =1{# occurrence} other{# occurrences}}'|t('hiccup', { user: userLabel, count: user.count }) }}">{{ '{count, plural, =1{# occurrence} other{# occurrences}}'|t('hiccup', { count: user.count }) }}</a>{{ ww.filteringTag(selected) }}</td>
+                                        {% if options.rowNotes %}
+                                            <td class="hc-rank-num{{ userKept == 0 ? ' light' }}" data-hc-user-kept="{{ userKept }}">{{ userKept == 0 ? 'None'|t('hiccup') : userKept|number }}</td>
+                                        {% endif %}
+                                        <td class="hc-location hc-path">{% if user.lastPath %}<span dir="ltr">{{ user.lastMethod }} {{ path.wrap(user.lastPath) }}</span>{% endif %}</td>
+                                        <td>{{ time.relative(user.lastSeen, true) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if users|length > options.visibleRows %}
+                        {% set showAll = userRows > users|length
+                            ? 'Show the top {shown} of {total} users'|t('hiccup', { shown: users|length, total: userRows|number })
+                            : 'Show all {total} users'|t('hiccup', { total: users|length }) %}
+                        <div class="hc-rows-toggle-wrap">
+                            <button type="button" class="hc-rows-toggle" data-hc-rows-toggle aria-expanded="false" aria-controls="hc-users-list" data-hc-label-closed="{{ showAll }}" data-hc-label-open="{{ 'Show fewer'|t('hiccup') }}" hidden>{{ showAll }}</button>
+                        </div>
+                    {% endif %}
+                    {% if userRows > users|length %}
+                        <p class="light">{{ 'Showing the {shown} users with the most occurrences, of {total}.'|t('hiccup', { shown: users|length, total: userRows|number }) }}</p>
+                    {% endif %}
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if gridList is not empty %}
+            <div class="hc-breakdown hc-ww-section">
+                {% for key in gridList %}
+                    {{ ww.rankGroup(key, breakdown[key], headings[key] ?? key, '', loop.index, options) }}
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if lineList is not empty %}
+            {% set lineFiltering = lineList|filter(key => options.activeFilter starts with 'tag:' ~ key ~ '=')|length > 0 %}
+            <details class="hc-disclosure-details hc-ww-section hc-ww-more" data-hc-breakdown-more{% if lineFiltering %} open{% endif %}>
+                <summary class="hc-disclosure-toggle">
+                    <span class="hc-disclosure-chevron" aria-hidden="true">{{ iconSvg('chevron-right') }}</span>
+                    <h3 class="hc-disclosure-heading" id="hc-breakdown-more-heading"><span class="hc-disclosure-title">{{ 'Browser and operating system breakdown'|t('hiccup') }}</span></h3>
+                </summary>
+                <div class="hc-compact-lines">
+                    {% for key in lineList %}
+                        {{ ww.compactLine(key, breakdown[key], headings[key], options) }}
+                    {% endfor %}
+                </div>
+            </details>
+        {% endif %}
+    </section>
+{% endif %}
+
+{% macro rankGroup(key, values, heading, extraClass, index, options) %}
+    {% import _self as ww %}
+    {% set key = key ~ '' %}
+    {% set headingId = 'hc-breakdown-' ~ index %}
+    {% set listId = 'hc-breakdown-list-' ~ index %}
+    {% set multiValued = key == 'group' %}
+    {% set isPathKey = key in ['path', 'form-page'] %}
+    {% set missing = multiValued ? 0 : options.count - values|reduce((sum, count) => sum + count, 0) %}
+    {% set keyFilterable = key != '' and '=' not in key and key|length <= options.maxTagLength %}
+    <div class="hc-breakdown-group{{ extraClass ? ' ' ~ extraClass }}" data-hc-breakdown="{{ key }}">
+        <div class="hc-breakdown-head">
+            <h3 id="{{ headingId }}">{{ heading }}</h3>
+            {% if multiValued %}
+                <p class="hc-breakdown-note" data-hc-breakdown-note>{{ 'A user in two groups counts in both.'|t('hiccup') }}</p>
+            {% endif %}
+        </div>
+        <ul class="hc-rank-list" id="{{ listId }}" role="list" aria-labelledby="{{ headingId }}">
+            {% for value, count in values %}
+                {% set value = value ~ '' %}
+                {% set rowFilter = 'tag:' ~ key ~ '=' ~ value %}
+                {% set filterable = keyFilterable and value != '(other)' and value|length <= options.maxTagLength and value not in (options.maskedTags[key] ?? []) %}
+                {% set selected = filterable and rowFilter == options.activeFilter %}
+                {% set label = value %}
+                {% if value == '' %}
+                    {% set label = options.emptyLabel %}
+                {% elseif value == '(other)' %}
+                    {% set label = 'Other values'|t('hiccup') %}
+                {% elseif key == 'group' %}
+                    {% set label = craft.app.userGroups.getGroupByHandle(value).name ?? value %}
+                {% elseif key == 'site' %}
+                    {% set label = craft.app.sites.getSiteByHandle(value).name ?? value %}
+                {% endif %}
+                {% set rowKept = options.rowNotes ? (options.keptTags[key][value] ?? 0) : count %}
+                <li{% if loop.index > options.visibleRows %} data-hc-rows-more{% endif %}>
+                    {% if not filterable %}
+                        <div class="hc-rank-row">{{ ww.rankCells(label, count, options.total, isPathKey and value not in ['', '(other)'], null, value == '') }}</div>
+                    {% else %}
+                        {% set filterHref = cpUrl(options.errorUrl, { occurrences: rowFilter }) ~ '#hc-occurrence' %}
+                        <a class="hc-rank-row{{ selected ? ' hc-filtering' }}" href="{{ selected ? options.clearHref : filterHref }}" data-hc-filter-link data-hc-filter-row data-hc-filter-value="{{ rowFilter }}" data-hc-filter-href="{{ filterHref }}"{% if selected %} aria-current="true"{% endif %}>{{ ww.rankCells(label, count, options.total, isPathKey and value != '', selected, value == '', ww.keptNote(rowKept, count)) }}</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+            {% if missing > 0 %}
+                <li data-hc-missing>
+                    <div class="hc-rank-row hc-rank-row--missing">{{ ww.rankCells(options.missingLabels[key] ?? 'No {key} recorded'|t('hiccup', { key: key }), missing, options.total, false, null) }}</div>
+                </li>
+            {% endif %}
+        </ul>
+        {% if values|length > options.visibleRows %}
+            {% set showAll = 'Show all {count}'|t('hiccup', { count: values|length }) %}
+            <div class="hc-rows-toggle-wrap">
+                <button type="button" class="hc-rows-toggle" data-hc-rows-toggle aria-expanded="false" aria-controls="{{ listId }}" data-hc-label-closed="{{ showAll }}" data-hc-label-open="{{ 'Show fewer'|t('hiccup') }}" hidden>{{ showAll }}</button>
+            </div>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% macro rankCells(label, count, total, isPath, selected, empty = false, keptNote = '') %}
+    {% import _self as ww %}
+    <span class="hc-rank-name"><span class="hc-rank-label{{ isPath ? ' hc-rank-label--path' }}{{ empty ? ' hc-empty-value' }}" title="{{ label }}" dir="{{ isPath ? 'ltr' : 'auto' }}">{{ label }}</span>{% if selected is not null %}{{ ww.filteringTag(selected) }}{% endif %}{{ keptNote }}</span><span class="visually-hidden">: </span>
+    <span class="hc-rank-track" aria-hidden="true"><span class="hc-rank-fill" style="width: {{ min(count / total * 100, 100)|round(2) }}%"></span></span>
+    <span class="hc-rank-count">{{ count|number }}<span class="visually-hidden"> {{ '{count, plural, =1{occurrence} other{occurrences}}'|t('hiccup', { count: count }) }},</span></span>
+    <span class="hc-rank-share">{{ ww.shareText(count, total) }}</span><span class="visually-hidden"> {{ 'of all occurrences'|t('hiccup') }}</span>
+{% endmacro %}
+
+{% macro compactLine(key, values, heading, options) %}
+    {% import _self as ww %}
+    {% set headingId = 'hc-breakdown-line-' ~ key %}
+    {% set missing = options.count - values|reduce((sum, count) => sum + count, 0) %}
+    {% set keyFilterable = key != '' and '=' not in key and key|length <= options.maxTagLength %}
+    {% set items = [] %}
+    {% set rest = 0 %}
+    {% for value, count in values %}
+        {% set value = value ~ '' %}
+        {% set rowFilter = 'tag:' ~ key ~ '=' ~ value %}
+        {% set filterable = keyFilterable and value != '(other)' and value|length <= options.maxTagLength and value not in (options.maskedTags[key] ?? []) %}
+        {% if value != '(other)' and (loop.index <= options.visibleRows or (filterable and rowFilter == options.activeFilter)) %}
+            {% set items = items|merge([{ value: value, count: count, filter: filterable ? rowFilter : null }]) %}
+        {% else %}
+            {% set rest = rest + count %}
+        {% endif %}
+    {% endfor %}
+    <div class="hc-compact-line" data-hc-breakdown="{{ key }}">
+        <h4 class="hc-compact-heading" id="{{ headingId }}">{{ heading }}</h4>
+        <ul class="hc-compact-list" role="list" aria-labelledby="{{ headingId }}">
+            {% for item in items %}
+                {% set itemKept = options.rowNotes ? (options.keptTags[key][item.value] ?? 0) : item.count %}
+                {% set selected = item.filter is not null and item.filter == options.activeFilter %}
+                {% if item.filter is null %}
+                    <li class="hc-compact-plain">{{ ww.compactValue(item.value, options.emptyLabel) }} {{ ww.compactShare(item.count, options.total) }}</li>
+                {% else %}
+                    {% set filterHref = cpUrl(options.errorUrl, { occurrences: item.filter }) ~ '#hc-occurrence' %}
+                    <li><a class="hc-compact-link{{ selected ? ' hc-filtering' }}" href="{{ selected ? options.clearHref : filterHref }}" data-hc-filter-link data-hc-filter-row data-hc-filter-value="{{ item.filter }}" data-hc-filter-href="{{ filterHref }}"{% if selected %} aria-current="true"{% endif %}>{{ ww.compactValue(item.value, options.emptyLabel) }} {{ ww.compactShare(item.count, options.total) }}{{ ww.filteringTag(selected) }}{{ ww.keptNote(itemKept, item.count) }}</a></li>
+                {% endif %}
+            {% endfor %}
+            {% if rest > 0 %}
+                <li class="hc-compact-muted">{{ 'other'|t('hiccup') }} {{ ww.compactShare(rest, options.total) }}</li>
+            {% endif %}
+            {% if missing > 0 %}
+                <li class="hc-compact-muted" data-hc-missing>{{ options.missingLabels[key] ?? 'No {key} recorded'|t('hiccup', { key: key }) }} {{ ww.compactShare(missing, options.total) }}</li>
+            {% endif %}
+        </ul>
+    </div>
+{% endmacro %}
+
+{% macro compactValue(value, emptyLabel) -%}
+    {%- if value == '' -%}
+        <span class="hc-compact-value hc-empty-value">{{ emptyLabel }}</span>
+    {%- else -%}
+        <span class="hc-compact-value" dir="auto">{{ value }}</span>
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro compactShare(count, total) -%}
+    {%- import _self as ww -%}
+    <span class="hc-compact-share">{{ ww.shareText(count, total) }}</span><span class="visually-hidden">, {{ '{count, plural, =1{# occurrence} other{# occurrences}}'|t('hiccup', { count: count }) }}</span>
+{%- endmacro %}
+
+{% macro shareText(count, total) -%}
+    {%- set share = count / total * 100 -%}
+    {{- '{share}%'|t('hiccup', { share: share < 1 and count > 0 ? '<1' : share|round }) -}}
+{%- endmacro %}
+
+{% macro keptNote(kept, count) -%}
+    {%- if kept < count -%}
+        <span class="hc-rank-kept" data-hc-kept="{{ kept }}">
+            {{- ' ' -}}
+            <span aria-hidden="true">{{ kept == 0 ? 'None retained'|t('hiccup') : '{kept, number} retained'|t('hiccup', { kept: kept }) }}</span>
+            <span class="visually-hidden">{{ kept == 0 ? ', details no longer kept'|t('hiccup') : ', details kept for {kept, number} of {count, number}'|t('hiccup', { kept: kept, count: count }) }}</span>
+        </span>
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro filteringTag(selected) -%}
+    <span class="hc-rank-filtering" data-hc-filtering{% if not selected %} hidden{% endif %}> {{ 'Filtering'|t('hiccup') }}</span>
+{%- endmacro %}

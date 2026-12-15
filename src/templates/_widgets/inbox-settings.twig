@@ -1,0 +1,98 @@
+{% import '_includes/forms' as forms %}
+
+<h3>{{ 'General'|t('hiccup') }}</h3>
+
+{{ forms.textField({
+    label: 'Widget title'|t('hiccup'),
+    id: 'title',
+    name: 'title',
+    value: widget.title,
+    placeholder: 'Hiccup'|t('hiccup'),
+    maxlength: 255,
+    errors: widget.getErrors('title'),
+}) }}
+
+{{ forms.selectField({
+    label: 'Period'|t('hiccup'),
+    instructions: 'The span of New, Occurrences, the chart and the list. Unresolved counts every unresolved error.'|t('hiccup'),
+    id: 'period',
+    name: 'period',
+    options: periodOptions,
+    value: widget.period,
+    errors: widget.getErrors('period'),
+}) }}
+
+{{ forms.selectField({
+    label: 'Order by'|t('hiccup'),
+    id: 'order',
+    name: 'order',
+    options: orderOptions,
+    value: widget.order,
+    errors: widget.getErrors('order'),
+}) }}
+
+<hr>
+
+<h3>{{ 'Filter errors'|t('hiccup') }}</h3>
+<p class="light">{{ 'Choose which part of your Craft installation this widget monitors. The filters apply to every figure, the chart and the list.'|t('hiccup') }}</p>
+
+{{ forms.selectField({
+    label: 'Raised in'|t('hiccup'),
+    instructions: 'The plugin or module the error came from, or Site code for your own templates and code.'|t('hiccup'),
+    id: 'plugin',
+    name: 'plugin',
+    options: pluginOptions,
+    value: widget.plugin ?? '',
+    errors: widget.getErrors('plugin'),
+}) }}
+
+{{ forms.selectField({
+    label: 'Source'|t('hiccup'),
+    instructions: 'What was running when the error happened: a web request, a console command or a queue job.'|t('hiccup'),
+    id: 'source',
+    name: 'source',
+    options: sourceOptions,
+    value: widget.source,
+    errors: widget.getErrors('source'),
+}) }}
+
+{{ forms.selectField({
+    label: 'Where'|t('hiccup'),
+    instructions: 'Whether the error was seen on the front end or in the control panel. Anywhere also takes in console commands and queue jobs.'|t('hiccup'),
+    id: 'where',
+    name: 'where',
+    options: whereOptions,
+    value: widget.where ?? '',
+    errors: widget.getErrors('where'),
+}) }}
+
+{{ forms.lightswitchField({
+    label: 'Hide bot-only errors'|t('hiccup'),
+    id: 'hideBots',
+    name: 'hideBots',
+    on: widget.hideBots,
+}) }}
+
+<hr>
+
+<h3>{{ 'Display'|t('hiccup') }}</h3>
+
+{{ forms.textField({
+    label: 'Maximum issues to show'|t('hiccup'),
+    instructions: 'From {min} to {max}. At {min}, the widget shows its figures and a link to the inbox, without a list.'|t('hiccup', { min: minLimit, max: maxLimit }),
+    id: 'limit',
+    name: 'limit',
+    type: 'number',
+    min: minLimit,
+    max: maxLimit,
+    size: 3,
+    value: widget.limit,
+    errors: widget.getErrors('limit'),
+}) }}
+
+{{ forms.lightswitchField({
+    label: 'Show activity chart'|t('hiccup'),
+    id: 'showChart',
+    name: 'showChart',
+    on: widget.showChart,
+}) }}

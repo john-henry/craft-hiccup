@@ -1,0 +1,159 @@
+{% import '_includes/forms.twig' as forms %}
+
+{% set selectizeOptions = { create: true, createOnBlur: true } %}
+{% set labels = labels ?? [] %}
+{% set repositoryUrl = repositoryUrl ?? null %}
+
+{% set repositoryHtml %}
+    <div class="hc-issue-repository">
+        <span class="cp-icon" aria-hidden="true">{{ iconSvg('@app/icons/brands/github.svg') }}</span>
+        {% if repositoryUrl %}
+            <a class="go" href="{{ repositoryUrl }}" target="_blank" rel="noopener noreferrer">{{ repository }}<span class="visually-hidden"> {{ '(opens in a new tab)'|t('hiccup') }}</span></a>
+        {% else %}
+            <span>{{ repository }}</span>
+        {% endif %}
+        <span class="hc-issue-visibility" data-hc-issue-visibility>{{ 'Checking visibility…'|t('hiccup') }}</span>
+    </div>
+{% endset %}
+
+{% set diagnosticsHtml %}
+    {{ forms.checkboxField({
+        label: 'Include application stack frames'|t('hiccup'),
+        instructions: 'The file and line of each recorded frame in your own code.'|t('hiccup'),
+        id: 'hc-issue-frames',
+        name: 'includeFrames',
+        checked: true,
+    }) }}
+
+    {{ forms.checkboxField({
+        label: 'Include surrounding source code'|t('hiccup'),
+        instructions: 'Five lines either side of recorded application frames, read from the current files.'|t('hiccup'),
+        id: 'hc-issue-code',
+        name: 'includeCode',
+        checked: false,
+    }) }}
+
+    {{ forms.checkboxField({
+        label: 'Include original exception message'|t('hiccup'),
+        instructions: 'May contain personal or sensitive information.'|t('hiccup'),
+        id: 'hc-issue-message',
+        name: 'includeMessage',
+        checked: false,
+    }) }}
+    <pre class="hc-issue-message hidden" data-hc-issue-message aria-label="{{ 'Original exception message'|t('hiccup') }}"></pre>
+{% endset %}
+
+{% do view.startJsBuffer() %}
+{% set modeHtml = forms.buttonGroup({
+    id: 'hc-issue-mode',
+    class: 'hc-issue-mode',
+    value: 'write',
+    options: [
+        { label: 'Write'|t('hiccup'), value: 'write', attributes: { data: { 'hc-issue-mode': 'write' } } },
+        { label: 'Preview'|t('hiccup'), value: 'preview', attributes: { data: { 'hc-issue-mode': 'preview' } } },
+    ],
+    containerAttributes: {
+        aria: { label: 'Body view'|t('hiccup') },
+    },
+}) %}
+{% do view.clearJsBuffer(false) %}
+
+{% set reviewHtml %}
+    <ul class="hc-issue-review">
+        <li><strong>{{ 'Included:'|t('hiccup') }}</strong> {{ 'the exception class and location, counts and dates, and application frame references.'|t('hiccup') }}</li>
+        <li><strong>{{ 'Left out:'|t('hiccup') }}</strong> {{ 'the identities of affected users, and request headers and bodies.'|t('hiccup') }}</li>
+    </ul>
+{% endset %}
+
+<template id="hc-issue-template">
+    <form class="modal hc-issue-modal" method="post" accept-charset="UTF-8" aria-labelledby="hc-issue-heading" aria-describedby="hc-issue-intro">
+        <div class="header">
+            <h1 id="hc-issue-heading">{{ 'Create GitHub issue'|t('hiccup') }}</h1>
+        </div>
+        <div class="body">
+            <p id="hc-issue-intro">{{ 'Review the information below before creating an issue on GitHub.'|t('hiccup') }}</p>
+
+            {{ forms.field({
+                label: 'Repository'|t('hiccup'),
+                id: 'hc-issue-repository',
+                fieldset: true,
+                fieldAttributes: { data: { 'hc-issue-repository': true } },
+            }, repositoryHtml) }}
+
+            {{ forms.textField({
+                label: 'Title'|t('hiccup'),
+                id: 'hc-issue-title',
+                name: 'title',
+                maxlength: limits.title,
+                required: true,
+                autocomplete: false,
+            }) }}
+
+            {{ forms.field({
+                label: 'Diagnostic information'|t('hiccup'),
+                id: 'hc-issue-diagnostics',
+                fieldset: true,
+                fieldAttributes: { data: { 'hc-issue-diagnostics': true } },
+            }, diagnosticsHtml) }}
+
+            <div class="hc-issue-stale" data-hc-issue-stale hidden>
+                <p class="notice has-icon">
+                    <span class="icon" aria-hidden="true"></span>
+                    <span>{{ 'You’ve edited the body, so it wasn’t rebuilt for the options you changed.'|t('hiccup') }}</span>
+                </p>
+                <button type="button" class="btn small" data-hc-issue-regenerate>{{ 'Regenerate body'|t('hiccup') }}</button>
+            </div>
+
+            {{ forms.textareaField({
+                label: 'Body'|t('hiccup'),
+                labelExtra: modeHtml,
+                instructions: 'Markdown. This is exactly what is sent to GitHub.'|t('hiccup'),
+                id: 'hc-issue-body',
+                name: 'body',
+                rows: 12,
+                class: 'code',
+                maxlength: limits.body,
+            }) }}
+            <div class="hc-issue-preview" data-hc-issue-preview role="region" tabindex="0" aria-label="{{ 'Body preview'|t('hiccup') }}" hidden></div>
+
+            {% do view.startJsBuffer() %}
+            {{ forms.selectizeField({
+                label: 'Labels'|t('hiccup'),
+                instructions: 'Press Enter or type a comma to add a label.'|t('hiccup'),
+                id: 'hc-issue-labels',
+                name: 'labels',
+                multi: true,
+                options: labels|map(label => { label: label, value: label }),
+                values: labels,
+                selectizeOptions: selectizeOptions,
+                inputAttributes: {
+                    data: { 'hc-selectize': selectizeOptions },
+                },
+            }) }}
+            {% do view.clearJsBuffer(false) %}
+            <p class="hc-issue-labels-note" data-hc-issue-labels-note hidden></p>
+
+            {{ forms.field({
+                label: 'Review before sharing'|t('hiccup'),
+                id: 'hc-issue-review',
+                fieldset: true,
+                tip: 'The exception message, source code and your own edits may contain sensitive information. Hiccup masks the credentials and addresses it recognises, so read the body before you create the issue.'|t('hiccup'),
+                fieldAttributes: { data: { 'hc-issue-review': true } },
+            }, reviewHtml) }}
+
+            <p class="error hidden" role="alert" data-hc-issue-error></p>
+            <div class="visually-hidden" role="status" data-hc-issue-status></div>
+        </div>
+        <div class="footer">
+            <div class="buttons right">
+                <button type="button" class="btn" data-hc-issue-cancel>{{ 'Cancel'|t('app') }}</button>
+                {{ forms.button({
+                    type: 'submit',
+                    class: 'submit',
+                    label: 'Create issue'|t('hiccup'),
+                    spinner: true,
+                }) }}
+            </div>
+        </div>
+    </form>
+</template>

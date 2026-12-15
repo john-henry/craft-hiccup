@@ -1,0 +1,89 @@
+{% macro frame(frame) %}
+    {% set location = (frame.file ?: '[internal]'|t('hiccup')) ~ (frame.line ? ':' ~ frame.line : '') %}
+    {% if frame.tag == 'entry' %}
+        {% set caller = 'Entry script'|t('hiccup') %}
+    {% else %}
+        {% set caller = frame.function ? (frame.class ? frame.class ~ '->') ~ frame.function ~ '()' : '' %}
+    {% endif %}
+    {% set changed = frame.changedAfter ?? null
+        ? 'This file’s modification time is {gap} after the recorded occurrence. The displayed source may differ from the code that ran.'|t('hiccup', { gap: frame.changedAfter })
+        : '' %}
+    <div class="hc-frame" data-hc-frame="{{ frame.index }}" data-file="{{ frame.file }}" data-path="{{ frame.path ?? '' }}" data-line="{{ frame.line }}" data-location="{{ location }}" data-basename="{{ frame.basename }}" data-caller="{{ caller }}" data-package-label="{{ frame.packageLabel ?? '' }}" data-in-app="{{ frame.inApp ? 'true' : 'false' }}" data-missing="{{ frame.missing ? 'true' : 'false' }}" data-changed="{{ changed }}">
+        <div class="hc-frame-head{{ frame.inApp ? '' : ' light' }}">
+            {% if frame.inApp %}<strong>{{ location }}</strong>{% else %}<span>{{ location }}</span>{% endif %}
+            {% if caller %}<span class="light">{{ caller }}</span>{% endif %}
+            {% if frame.packageLabel %}<span class="light hc-frame-package">{{ frame.packageLabel }}</span>{% endif %}
+            {% for marker in frame.markers %}<span class="hc-chip hc-chip--marker-{{ marker.kind }}" data-hc-marker="{{ marker.kind }}">{{ marker.label }}</span>{% endfor %}
+        </div>
+        {% if frame.missing %}
+            <p class="light hc-code-note">{{ '{path} is not on this server. It may have been removed or renamed since, or the error came from another server.'|t('hiccup', { path: frame.path ?? frame.file }) }}</p>
+        {% elseif frame.context %}
+            <pre class="hc-code" tabindex="0" role="region" aria-label="{{ location }}"><code>{% for number, text in frame.context %}<span class="hc-code-line{% if number == frame.line %} hc-code-line--current{% endif %}" data-line="{{ number }}"><span class="hc-code-lineno">{{ number }}</span><span class="hc-code-text">{% if frame.contextHtml[number] is defined %}{{ frame.contextHtml[number]|raw }}{% else %}{{ text }}{% endif %}</span></span>{% endfor %}</code></pre>
+            <p class="light hc-code-note">{{ 'The current file on this server, not a copy from when the error happened.'|t('hiccup') }}</p>
+            {% if changed %}<p class="hc-code-warning">{{ changed }}</p>{% endif %}
+        {% else %}
+            <p class="light hc-code-note">{{ 'No code is shown for this frame. Code is read only from PHP files and templates inside the project.'|t('hiccup') }}</p>
+        {% endif %}
+    </div>
+{% endmacro %}
+
+{% import _self as trace %}
+
+{% set hasFolded = frameGroups|filter(group => not group.inApp)|length > 0 %}
+{% set frameCount = frameGroups|reduce((sum, group) => sum + group.frames|length, 0) %}
+{% set vendorCount = frameGroups|filter(group => not group.inApp)|reduce((sum, group) => sum + group.frames|length, 0) %}
+
+<section class="hc-trace" aria-labelledby="hc-trace-heading" data-hc-trace data-hc-root="{{ alias('@root') }}" data-hc-occurred-at="{{ (occurredAt ?? null) ? occurredAt|date('c', 'UTC') : '' }}">
+    <div class="hc-trace-head">
+        <div class="hc-trace-title">
+            <h3 id="hc-trace-heading">{{ (forOccurrence ?? false) or (single ?? false) ? 'Stack trace'|t('hiccup') : 'Stack trace, latest occurrence'|t('hiccup') }}</h3>
+            {% if frameCount %}
+                <p class="light hc-trace-count" data-hc-trace-count>
+                    {{- vendorCount
+                        ? '{frames, plural, =1{# frame} other{# frames}}, {vendor, number} in vendor code'|t('hiccup', { frames: frameCount, vendor: vendorCount })
+                        : '{frames, plural, =1{# frame} other{# frames}}'|t('hiccup', { frames: frameCount }) -}}
+                </p>
+            {% endif %}
+        </div>
+        {% if hasFolded %}
+            <button type="button" class="hc-text-btn" data-hc-trace-expand-all hidden>{{ 'Show all vendor frames'|t('hiccup') }}</button>
+        {% endif %}
+    </div>
+
+    {% if versionChange ?? null %}
+        <p class="hc-code-warning hc-trace-version" data-hc-trace-version>{{ '{plugin} was {recorded} when this occurrence was recorded and is {installed} now, so its displayed source may differ from the code that ran.'|t('hiccup', versionChange) }}</p>
+    {% endif %}
+
+    {% if frameGroups is empty %}
+        <p class="light">{{ 'No stack trace was recorded for this error.'|t('hiccup') }}</p>
+    {% else %}
+        <div class="hc-trace-fallback" data-hc-trace-fallback>
+            {% for group in frameGroups %}
+                {% if group.inApp %}
+                    <div class="hc-frame-run" role="group" aria-label="{{ 'Your code'|t('hiccup') }}" data-hc-frame-run>
+                        {% for frame in group.frames %}
+                            {{ trace.frame(frame) }}
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    {% set start = (group.frames|first).index + 1 %}
+                    {% set end = (group.frames|last).index + 1 %}
+                    {% set groupLabel = start == end
+                        ? 'Vendor frame {start}'|t('hiccup', { start: start })
+                        : 'Vendor frames {start} to {end}'|t('hiccup', { start: start, end: end }) %}
+                    <details class="hc-folded" aria-label="{{ groupLabel }}" data-hc-frame-group>
+                        <summary><span data-hc-group-count>{{ '{count, plural, =1{# vendor frame} other{# vendor frames}}'|t('hiccup', { count: group.frames|length }) }}</span>
+                            {%- for frame in group.frames|filter(frame => frame.headline) %} <span class="hc-chip hc-chip--marker-thrown">{{ 'Thrown here'|t('hiccup') }}</span>{% endfor -%}
+                            {%- if group.packages ?? [] %} <span class="light hc-folded-packages" data-hc-packages>{{ group.packages|join(', ') }}</span>{% endif -%}
+                        </summary>
+                        {% for frame in group.frames %}
+                            {{ trace.frame(frame) }}
+                        {% endfor %}
+                    </details>
+                {% endif %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <p class="light">{{ 'Function arguments are never stored, and query values such as tokens and codes are blanked out of addresses.'|t('hiccup') }}</p>
+</section>

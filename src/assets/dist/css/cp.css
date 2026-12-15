@@ -1,0 +1,3190 @@
+/* Each chip's edge is at least 3:1 against white and its text at least 4.5:1 against its fill.
+   The border is an inset shadow so it doesn't add to the chip's height. Forced-colors mode
+   drops box shadows, so the transparent outline is the edge it draws. */
+.hc-chip {
+    --hc-chip-border: var(--gray-400);
+    display: inline-block;
+    margin-inline-start: 4px;
+    padding: 0 6px;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-100);
+    box-shadow: inset 0 0 0 1px var(--hc-chip-border);
+    outline: 1px solid transparent;
+    outline-offset: -1px;
+    color: var(--gray-800);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    vertical-align: 1px;
+    white-space: nowrap;
+}
+.hc-chip--new {
+    --hc-chip-border: var(--blue-500);
+    background: var(--blue-100);
+    color: var(--blue-900);
+}
+.hc-chip--reopened {
+    --hc-chip-border: var(--amber-600);
+    background: var(--amber-100);
+    color: var(--amber-900);
+}
+a.hc-chip--issue:hover {
+    text-decoration: underline;
+}
+.hc-chip--issue-closed {
+    background: transparent;
+    color: var(--gray-550);
+    font-weight: 400;
+}
+.hc-chip-icon {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-inline-end: 4px;
+    font-size: 0;
+    vertical-align: -1px;
+}
+.hc-chip-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-location {
+    margin-top: 2px;
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-toolbar {
+    margin-bottom: var(--m, 14px);
+}
+.hc-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s, 10px);
+}
+.hc-toolbar .hc-search {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+/*
+ * The panel opens in a HUD from the Filters button. It is hidden in the toolbar so it never shows
+ * there while the page loads; without scripting, or when the script finds no Garnish to build the
+ * HUD with, it sits under the toolbar row with its Apply button.
+ */
+.hc-toolbar .hc-filter-panel {
+    display: none;
+    margin-top: var(--s, 10px);
+}
+.hc-toolbar .hc-filter-panel--inline {
+    display: block;
+}
+@media (scripting: none) {
+    .hc-toolbar .hc-filter-panel {
+        display: block;
+    }
+}
+.hc-filter-hud .hc-filter-apply {
+    display: none;
+}
+/* The HUD applies on close and has no Apply button, so it says when the filters take effect. */
+.hc-filter-hint {
+    display: none;
+    margin: 0 0 var(--s, 10px);
+    font-size: 12px;
+}
+.hc-filter-hud .hc-filter-hint {
+    display: block;
+}
+.hc-filter-fields {
+    display: grid;
+    grid-template-columns: max-content minmax(12rem, 1fr);
+    align-items: center;
+    gap: 10px 14px;
+}
+/* The panel's own sort select stands in for the Sort menu when the menu can't open: without scripting, or without Garnish. */
+.hc-filter-sort {
+    display: none;
+}
+.hc-filter-panel--sort .hc-filter-sort {
+    display: contents;
+}
+@media (scripting: none) {
+    .hc-filter-sort {
+        display: contents;
+    }
+}
+.hc-filter-fields .select,
+.hc-filter-fields .select select {
+    width: 100%;
+}
+.hc-filter-check {
+    grid-column: 2;
+}
+.hc-filter-apply {
+    margin-top: var(--s, 10px);
+}
+/*
+ * The quick filters and the bulk bar share one grid cell, so the band is as tall as the taller of
+ * the two from first paint, and ticking a row swaps which one shows without moving the table.
+ * Without scripting nothing can be ticked into view, so both show, one under the other.
+ */
+.hc-band {
+    display: grid;
+    margin-bottom: var(--m, 14px);
+}
+.hc-band > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+.hc-band--selecting > .hc-quick,
+.hc-band:not(.hc-band--selecting) > .hc-bulk {
+    visibility: hidden;
+}
+@media (scripting: none) {
+    .hc-band > * {
+        grid-area: auto;
+    }
+    .hc-band:not(.hc-band--selecting) > .hc-bulk {
+        margin-top: var(--s, 10px);
+        visibility: visible;
+    }
+}
+.hc-quick {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 6px 12px;
+}
+.hc-quick-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+/* The border is gray-500, at least 3:1 against white; a chip that is on is marked by its check as well as its colour. */
+.hc-quick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border: 1px solid var(--gray-500);
+    border-radius: 999px;
+    background: var(--white, #fff);
+    color: var(--text-color);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+.hc-quick-chip:hover {
+    background: var(--gray-050);
+    text-decoration: none;
+}
+.hc-quick-chip--on {
+    border-color: var(--blue-600);
+    background: var(--blue-050);
+    color: var(--blue-900);
+    font-weight: 600;
+}
+.hc-quick-chip--on:hover {
+    background: var(--blue-100);
+}
+.hc-quick-chip-icon {
+    display: inline-flex;
+    width: 10px;
+    height: 10px;
+}
+.hc-quick-chip-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-inline-start: auto;
+}
+.hc-filter-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px 2px 10px;
+    border: 1px solid var(--medium-hairline-color, #cdd8e4);
+    border-radius: 999px;
+    background: var(--gray-050);
+    color: var(--text-color);
+    font-size: 12px;
+    line-height: 18px;
+}
+.hc-filter-chip:hover {
+    background: var(--gray-100);
+    text-decoration: none;
+}
+.hc-filter-chip-icon {
+    display: inline-flex;
+    width: 10px;
+    height: 10px;
+}
+.hc-filter-chip-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-filter-clear {
+    font-size: 12px;
+}
+.hc-quick > noscript {
+    flex-basis: 100%;
+}
+/* The info icon's popover holds this list outside the inbox, so it is styled by its own class. */
+.hc-chip-definitions {
+    max-width: 28rem;
+    margin: 0;
+}
+.hc-chip-definitions dt {
+    font-weight: 600;
+}
+.hc-chip-definitions dd {
+    margin: 0 0 6px;
+}
+.hc-chip-definitions dd:last-child {
+    margin-bottom: 0;
+}
+/* Craft's info icon needs script to open, so without it the noscript copy of the definitions stands in. */
+@media (scripting: none) {
+    .hc-quick > .info {
+        display: none;
+    }
+}
+.hc-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    align-items: center;
+    gap: 6px var(--s, 10px);
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--gray-050);
+}
+/*
+ * The count reserves the width of its longest wording, and the controls that come and go only
+ * ever turn invisible, so the bar wraps the same way at first paint as with any selection.
+ */
+.hc-bulk-count {
+    display: inline-flex;
+    flex-direction: column;
+    font-weight: 600;
+}
+.hc-bulk-count::after {
+    content: attr(data-hc-reserve);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
+.hc-bulk .hc-bulk-off {
+    visibility: hidden;
+}
+/* The count and the controls that start off only work with the script, so without scripting they take no room. */
+@media (scripting: none) {
+    .hc-bulk .hc-bulk-count,
+    .hc-bulk .hc-bulk-off {
+        display: none;
+    }
+}
+/* Craft's hover tint leaves the caution button's red text at 3.9:1; red-700 brings it to 5:1. */
+.hc-bulk .btn.caution:is(:hover, .hover, :focus) {
+    color: var(--red-700);
+}
+#hc-bulk-clear {
+    margin-inline-start: auto;
+}
+/*
+ * The header row sticks under Craft's header, whose height the script sets in --hc-sticky-top
+ * while the header is fixed. A sticky cell sticks within its nearest scroll container, so the
+ * table's wrapper leaves overflow to the page, and the Error cell wraps to keep the table narrow.
+ * The selector outranks Craft's `table.data th` and `th.checkbox-cell` rules, which set
+ * `position: relative`.
+ */
+.hc-tableview {
+    container: hc-inbox / inline-size;
+    overflow: visible;
+}
+table.data.hc-inbox-table thead th {
+    position: sticky;
+    top: var(--hc-sticky-top, 0px);
+    z-index: 1;
+}
+/*
+ * In Craft's mobile layout the columns can outgrow the content area, so the table scrolls
+ * sideways in its own wrapper rather than the page. The wrapper is then the header row's scroll
+ * container, so the header row stops sticking. The Error cell's `overflow-wrap: anywhere` lets
+ * the table squeeze it to a sliver, so it keeps a minimum width and the table scrolls instead.
+ * The Occurrences line under the count wraps here, so a window just under 768px fits every
+ * column; narrower ones still scroll. Wider, only a First seen line wraps.
+ */
+@media only screen and (max-width: 767px) {
+    .hc-tableview {
+        overflow-x: auto;
+    }
+    table.data.hc-inbox-table thead th {
+        position: relative;
+        top: auto;
+    }
+    table.data.hc-inbox-table .hc-error-cell {
+        min-width: 16rem;
+    }
+    .hc-inbox-table td.hc-num .light {
+        white-space: normal;
+    }
+}
+/*
+ * In a table this wide the people and bots mix keeps to one line, so the Impact column is never
+ * narrower than the widest mix on the page. The Error column gives up that width, so a long
+ * heading there can take an extra line. A narrower table lets the mix wrap, since there the
+ * Error column has less to give than the mix gains.
+ */
+@container hc-inbox (width >= 64rem) {
+    .hc-inbox-table .hc-visitor-mix {
+        flex-wrap: nowrap;
+    }
+}
+/*
+ * The Last 14 days column: one bar per UTC day in the error page chart's single-series grey, and
+ * a 1px baseline for an empty day. Below 64rem, where the Impact mix starts to wrap, there is no
+ * room for it, so it goes by the table wrapper's width rather than the window's.
+ */
+.hc-inbox-table .hc-trend {
+    width: 1%;
+    white-space: nowrap;
+}
+@container hc-inbox (width < 64rem) {
+    .hc-inbox-table .hc-trend {
+        display: none;
+    }
+}
+.hc-trend-strip {
+    display: block;
+}
+.hc-trend-bar {
+    fill: var(--hc-series-total);
+}
+.hc-trend-bar--empty {
+    fill: var(--gray-200);
+}
+/* In forced colours the bars take system colours, as the chart's bars do. */
+@media (forced-colors: active) {
+    .hc-trend-bar {
+        forced-color-adjust: none;
+        fill: CanvasText;
+    }
+    .hc-trend-bar--empty {
+        fill: GrayText;
+    }
+}
+.hc-site-note {
+    margin: 0 0 var(--s, 10px);
+    font-size: 12px;
+}
+.hc-inbox-table .hc-num {
+    text-align: end;
+    white-space: nowrap;
+}
+.hc-inbox-table .hc-error-cell {
+    position: relative;
+    overflow-wrap: anywhere;
+}
+/* Craft caps every body cell of a data table at 33vw; the Error column is the one that takes the room the others leave. */
+table.data.hc-inbox-table tbody td.hc-error-cell {
+    max-width: none;
+}
+/* Room for the sticky header row above a row that j or k scrolls to. */
+.hc-row-link {
+    scroll-margin-block: calc(var(--hc-sticky-top, 0px) + 48px) 16px;
+}
+/*
+ * The focused row carries the one ring, so j and k show the whole row; the title link drops its
+ * own. Table rows don't paint box shadows in every browser, so each cell draws its part of
+ * Craft's inner ring (`--focus-ring-inner`): a 1px edge and a 3px tinted band, top and bottom on
+ * every cell and at the ends on the first and last. Forced colours drop the shadows and draw the
+ * row's transparent outline, so a single ring shows there too.
+ */
+.hc-inbox-table tbody tr:has(.hc-row-link:focus-visible) {
+    --hc-ring-edge: var(--focus-outline-medium, #0284c7);
+    --hc-ring-band: hsl(from var(--hc-ring-edge) h s l / var(--focus-ring-alpha, 0.85));
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
+.hc-inbox-table tbody tr:has(.hc-row-link:focus-visible) > td {
+    box-shadow:
+        inset 0 1px 0 var(--hc-ring-edge),
+        inset 0 -1px 0 var(--hc-ring-edge),
+        inset 0 3px 0 var(--hc-ring-band),
+        inset 0 -3px 0 var(--hc-ring-band);
+}
+.hc-inbox-table tbody tr:has(.hc-row-link:focus-visible) > td:first-child {
+    box-shadow:
+        inset 1px 0 0 var(--hc-ring-edge),
+        inset 0 1px 0 var(--hc-ring-edge),
+        inset 0 -1px 0 var(--hc-ring-edge),
+        inset 3px 0 0 var(--hc-ring-band),
+        inset 0 3px 0 var(--hc-ring-band),
+        inset 0 -3px 0 var(--hc-ring-band);
+}
+.hc-inbox-table tbody tr:has(.hc-row-link:focus-visible) > td:last-child {
+    box-shadow:
+        inset -1px 0 0 var(--hc-ring-edge),
+        inset 0 1px 0 var(--hc-ring-edge),
+        inset 0 -1px 0 var(--hc-ring-edge),
+        inset -3px 0 0 var(--hc-ring-band),
+        inset 0 3px 0 var(--hc-ring-band),
+        inset 0 -3px 0 var(--hc-ring-band);
+}
+.hc-inbox-table .hc-row-link:focus-visible {
+    box-shadow: none;
+    outline: none;
+}
+/*
+ * One line under the heading. The outer track lets the line ask the column for its full width
+ * without forcing it. The body shows only its first line: when the tail can't fit beside the
+ * lead it wraps onto the hidden second line whole, separator and all, and the lead is cut only
+ * when it alone is wider than the cell. Beside the lead, the base name and line never shrink;
+ * the directory before them gives way from its start, down to 3em, so what is left always reads
+ * as the end of a folder name rather than a sliver of a glyph or a lone "…/". Past that the tail
+ * goes whole. A folder name short enough to fit in 3em is kept whole instead.
+ */
+.hc-row-line {
+    display: grid;
+    grid-template-columns: minmax(0, max-content);
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+.hc-row-line-body {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: 1lh;
+    overflow: hidden;
+}
+.hc-row-line-lead {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.hc-row-line-tail {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: max-content minmax(auto, max-content) max-content;
+    justify-content: start;
+}
+.hc-row-line-sep {
+    grid-column: 1;
+    white-space: pre;
+}
+.hc-row-line-dir {
+    grid-column: 2;
+    min-width: 3em;
+    overflow: hidden;
+    direction: rtl;
+    text-align: left;
+    text-overflow: ellipsis;
+}
+.hc-row-line-dir--short {
+    min-width: max-content;
+}
+body.rtl .hc-row-line-dir {
+    text-align: right;
+}
+.hc-row-line-base {
+    grid-column: 3;
+}
+/*
+ * Each half of the Impact cell's visitor mix stays on one line, and the mix wraps between them.
+ * The dot sits in the gap before the second half, as in `.hc-compact-list`, so the clip hides it
+ * when that half starts a line. Its empty alternative text keeps it out of what a screen reader
+ * says; the hidden comma after the first half says it instead.
+ */
+.hc-visitor-mix {
+    --hc-dot-gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: calc(var(--hc-dot-gap) * 2);
+    clip-path: inset(-4px 0);
+}
+.hc-visitor-mix > * {
+    position: relative;
+    white-space: nowrap;
+}
+.hc-visitor-mix > * + *::before {
+    content: '\00B7' / '';
+    position: absolute;
+    inset-inline-start: calc(var(--hc-dot-gap) * -2);
+    width: calc(var(--hc-dot-gap) * 2);
+    text-align: center;
+}
+/*
+ * Inbox rows: a hairline between rows, in Craft's own hairline colour, on the transparent top
+ * border Craft gives every row after the first. The row line is in the control panel's face with
+ * the owner in semibold; only the file reference is in the code face. Counts and times use
+ * tabular figures, and the occurrence count is a step larger, so the width of a number shows its
+ * size down the column.
+ */
+table.data.hc-inbox-table tbody tr + tr > td {
+    border-block-start-color: var(--hairline-color);
+}
+.hc-row-line {
+    margin-top: 2px;
+    font-size: 12px;
+}
+.hc-row-line-owner {
+    font-weight: 600;
+}
+.hc-row-line-dir,
+.hc-row-line-base {
+    font-family: var(--hc-code-font);
+}
+.hc-inbox-table td.hc-num {
+    font-variant-numeric: tabular-nums;
+}
+.hc-inbox-table td[data-hc-occurrences] > strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+/*
+ * The First seen line may break before its time, which stays whole, so the Occurrences column
+ * gives its width to the Error column wherever the table is short of room.
+ */
+.hc-inbox-table td.hc-num .hc-first-seen {
+    white-space: normal;
+}
+.hc-first-seen time {
+    white-space: nowrap;
+}
+/*
+ * Where the Impact mix wraps, the noun that ends it may take a line of its own, so the column is
+ * never as wide as the last part whole.
+ */
+@container hc-inbox (width < 64rem) {
+    .hc-visitor-noun {
+        white-space: normal;
+    }
+}
+.hc-reasons {
+    margin: 2px 0 0;
+    color: var(--light-text-color);
+    font-size: 12px;
+}
+/* The row's snooze menu opens from this when `s` is pressed; it sits in the row, unseen, so the menu opens beside it. */
+.hc-row-snooze {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.hc-story-back {
+    margin-inline-start: 8px;
+}
+.hc-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s, 10px);
+    margin-top: var(--m, 14px);
+}
+/* Beside the row count, with the paging pushed to the far end. */
+.hc-footer .hc-shortcuts-btn {
+    margin-inline-end: auto;
+    font-size: inherit;
+}
+.hc-frame {
+    margin-bottom: var(--m, 14px);
+}
+.hc-frame-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--s, 10px);
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-code {
+    margin-top: 6px;
+    padding: 8px 0;
+    overflow-x: auto;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    font-family: var(--hc-code-font);
+    font-size: 13px;
+    line-height: 1.6;
+}
+/* Craft sizes every `code` at .9em with !important, which shrinks the lines. */
+.hc-code > code {
+    font-size: 1em !important;
+}
+/*
+ * Craft makes `pre code` its own sideways scroller. The focusable `pre` around it scrolls
+ * instead, so a keyboard user can reach and scroll the long lines.
+ */
+.hc-code > code,
+.hc-code-block > code {
+    overflow-x: visible;
+}
+.hc-code-line {
+    display: block;
+    padding: 0 10px;
+    white-space: pre;
+}
+/* The implicated line: a tint, plus an edge and a red line number that stay without the tint. */
+.hc-code-line--current {
+    padding-inline-start: 7px;
+    border-inline-start: 3px solid var(--red-600);
+    background: var(--red-050);
+}
+.hc-code-line--current .hc-code-lineno {
+    color: var(--red-800);
+}
+/* Syntax colours, each at least 4.5:1 on the code background and on the implicated line's tint. */
+.hc-hl-keyword,
+.hc-hl-tag {
+    color: var(--violet-700);
+}
+.hc-hl-string {
+    color: var(--emerald-700);
+}
+.hc-hl-variable,
+.hc-hl-number {
+    color: var(--blue-800);
+}
+.hc-hl-comment {
+    color: var(--light-text-color);
+}
+.hc-hl-function {
+    color: var(--teal-700);
+}
+.hc-code-warning {
+    margin-top: 4px;
+    color: var(--amber-800);
+    font-size: 12px;
+}
+.hc-folded-packages {
+    margin-inline-start: 6px;
+    font-size: 12px;
+}
+.hc-folded {
+    margin-bottom: var(--m, 14px);
+}
+.hc-folded > summary {
+    cursor: pointer;
+    color: var(--link-color);
+}
+.hc-folded .hc-frame-head {
+    padding: 4px 0;
+}
+.hc-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.hc-thumb {
+    flex: 0 0 32px;
+}
+.hc-thumb .thumb,
+.hc-thumb img,
+.hc-thumb svg {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+}
+.hc-note {
+    margin: 4px 0 0;
+    padding-inline-start: var(--s, 10px);
+    border-inline-start: 3px solid var(--gray-300);
+    color: var(--gray-700);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.hc-header-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.hc-issue-closed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: var(--s, 10px);
+}
+.hc-issue-closed p {
+    margin: 0;
+}
+/*
+ * A flex column sized to the content with a viewport cap, where only the body
+ * scrolls, keeps the header and footer on screen however tall the form gets.
+ * The double class beats Craft's `.modal:not(.fitted, .fullscreen)` sizing.
+ * Garnish's fade-in writes `display: block` inline, hence !important, which
+ * also means the modal must be destroyed, not hidden, when it closes.
+ */
+.modal.hc-issue-modal,
+.modal.hc-copy-modal,
+.modal.hc-resolve-modal {
+    display: flex !important;
+    flex-direction: column;
+    width: 720px;
+    min-width: 0;
+    max-width: calc(100vw - 20px);
+    height: auto;
+    min-height: 0;
+    max-height: calc(100vh - 20px);
+}
+.modal.hc-resolve-modal {
+    width: 520px;
+}
+.hc-issue-modal > .header,
+.hc-issue-modal > .footer,
+.hc-copy-modal > .header,
+.hc-copy-modal > .footer,
+.hc-resolve-modal > .header,
+.hc-resolve-modal > .footer {
+    flex: none;
+}
+.hc-issue-modal > .body,
+.hc-copy-modal > .body,
+.hc-resolve-modal > .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+.hc-issue-modal textarea,
+.hc-copy-modal textarea,
+.hc-resolve-modal textarea,
+.hc-resolve-inline textarea {
+    min-height: 8em;
+    resize: vertical;
+}
+.hc-note-counter {
+    margin: 4px 0 0;
+    color: var(--light-text-color, var(--gray-550));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+.hc-issue-repository {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+.hc-issue-repository > .cp-icon {
+    flex: none;
+}
+.hc-issue-repository a {
+    overflow-wrap: anywhere;
+}
+.hc-issue-visibility {
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-issue-mode .btn {
+    min-height: 26px;
+    padding-block: 2px;
+}
+.hc-issue-modal textarea[hidden],
+.hc-issue-preview[hidden],
+.hc-issue-stale[hidden],
+.hc-issue-labels-note[hidden] {
+    display: none;
+}
+.hc-issue-preview {
+    min-height: 8em;
+    max-height: 24em;
+    padding: 7px 10px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--hairline-color, var(--gray-200));
+    border-radius: var(--large-border-radius, 5px);
+}
+.hc-issue-preview :is(h1, h2, h3, h4) {
+    margin: 1em 0 0.5em;
+    font-size: 1.1em;
+}
+.hc-issue-preview :is(ul, ol) {
+    margin: 0 0 1em;
+    padding-inline-start: 1.5em;
+}
+.hc-issue-preview ul {
+    list-style: disc;
+}
+.hc-issue-preview ol {
+    list-style: decimal;
+}
+.hc-issue-preview p {
+    margin: 0 0 1em;
+}
+.hc-issue-preview pre {
+    margin: 0 0 1em;
+    padding: 8px 10px;
+    overflow: auto;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    font-size: 0.9em;
+}
+.hc-issue-preview code {
+    font-family: var(--hc-code-font);
+}
+.hc-issue-stale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: var(--s, 10px);
+}
+.hc-issue-stale .notice {
+    margin: 0;
+}
+.hc-issue-labels-note {
+    margin: -16px 0 var(--m, 24px);
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-issue-new-label {
+    margin-inline-start: 4px;
+    font-size: 0.9em;
+}
+.hc-issue-review {
+    margin: 0;
+    padding-inline-start: 1.25em;
+    list-style: disc;
+}
+.hc-issue-message {
+    max-height: 8em;
+    margin: -8px 0 var(--m, 24px) 28px;
+    padding: 8px 10px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    font-family: var(--hc-code-font);
+    font-size: 0.9em;
+}
+.hc-trace {
+    margin-top: var(--l, 24px);
+}
+.hc-trace-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s, 10px);
+    margin-bottom: var(--s, 10px);
+}
+.hc-trace-head h3 {
+    margin: 0;
+}
+.hc-trace-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--s, 10px);
+}
+.hc-trace-count {
+    margin: 0;
+    font-size: 12px;
+}
+.hc-trace-panes {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: var(--m, 14px);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--large-border-radius, 5px);
+    overflow: hidden;
+}
+.hc-trace-list {
+    flex: 1 1 260px;
+    min-width: 0;
+    max-height: 520px;
+    overflow-y: auto;
+    border-inline-end: 1px solid var(--hairline-color);
+    background: var(--white, #fff);
+}
+.hc-trace-frames {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-trace-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--hairline-color);
+    cursor: pointer;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-trace-frame-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+}
+.hc-trace-frame-file,
+.hc-trace-frame-caller {
+    font-family: var(--hc-code-font);
+}
+.hc-trace-frame-file {
+    font-weight: 400;
+}
+strong.hc-trace-frame-file {
+    font-weight: 700;
+}
+.hc-trace-frame-caller,
+.hc-trace-frame-package {
+    color: var(--light-text-color);
+}
+.hc-trace-frame:hover {
+    background: var(--gray-050);
+}
+.hc-trace-frame--vendor {
+    color: var(--light-text-color);
+}
+.hc-trace-frame[aria-selected='true'] {
+    background: var(--gray-100);
+    box-shadow: inset 3px 0 0 var(--link-color);
+    color: var(--text-color);
+}
+/* Craft's inner ring, as on its menu items and cards, in place of its outset ring that the list would clip. Forced-colors mode drops box shadows, so the transparent outline is the ring it draws. */
+.hc-trace-frame:focus-visible,
+.hc-trace-toggle:focus-visible {
+    box-shadow: var(--focus-ring-inner);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
+.hc-trace-frame[aria-selected='true']:focus-visible {
+    box-shadow: var(--focus-ring-inner), inset 3px 0 0 var(--link-color);
+}
+/* Forced colours drop box shadows, so the selected frame is outlined instead, and the focused selected frame gets a thicker ring. */
+@media (forced-colors: active) {
+    .hc-trace-frame[aria-selected='true'] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+    .hc-trace-frame[aria-selected='true']:focus-visible {
+        outline-width: 4px;
+        outline-offset: -4px;
+    }
+}
+/* One line: the package list gives way with an ellipsis so the chevron stays beside the count. */
+.hc-trace-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--hairline-color);
+    background: var(--gray-050);
+    color: var(--light-text-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    text-align: start;
+}
+.hc-trace-toggle > * {
+    flex: none;
+}
+.hc-trace-toggle::after {
+    content: '';
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin-inline-start: 2px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+.hc-trace-toggle[aria-expanded='true']::after {
+    transform: translateY(1px) rotate(-135deg);
+}
+.hc-trace-toggle:hover {
+    color: var(--text-color);
+}
+.hc-trace-toggle > .hc-trace-toggle-packages {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hc-trace-viewer {
+    flex: 999 1 420px;
+    min-width: 0;
+    padding: 12px 14px;
+}
+.hc-trace-viewer-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px var(--s, 10px);
+    font-size: 12px;
+}
+/* Right-to-left so the ellipsis falls at the start and the file name stays in view; the bdi keeps the path itself left to right. */
+.hc-trace-viewer-path {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow: hidden;
+    direction: rtl;
+    font-family: var(--hc-code-font);
+    font-weight: 700;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+body.rtl .hc-trace-viewer-path {
+    text-align: right;
+}
+.hc-trace-viewer .hc-code {
+    margin-top: 10px;
+}
+.hc-trace-viewer-empty {
+    margin-top: 10px;
+}
+.hc-trace-viewer-actions,
+.hc-trace-viewer-file-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.hc-trace-frame .hc-chip,
+.hc-trace-toggle .hc-chip {
+    margin-inline-start: 0;
+}
+.hc-chip--marker-first {
+    --hc-chip-border: var(--blue-500);
+    background: var(--blue-050);
+    color: var(--blue-800);
+}
+.hc-chip--marker-thrown {
+    --hc-chip-border: var(--red-500);
+    background: var(--red-050);
+    color: var(--red-800);
+}
+.hc-code-note {
+    margin-top: 6px;
+    font-size: 12px;
+}
+.hc-code-lineno {
+    display: inline-block;
+    min-width: 3em;
+    margin-inline-end: 10px;
+    color: var(--light-text-color);
+    text-align: end;
+    user-select: none;
+}
+.hc-trace-viewer .hc-copy-fallback {
+    margin-top: 10px;
+    font-family: var(--hc-code-font);
+}
+.hc-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s, 10px);
+    margin-bottom: 6px;
+}
+.hc-section-head .hc-section-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+h4.hc-section-title {
+    font-size: 13px;
+}
+.hc-section-icon {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-section-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-copy-btn {
+    flex-shrink: 0;
+}
+.hc-env-note {
+    margin-top: var(--s, 10px);
+    font-size: 12px;
+}
+.hc-copy-fallback {
+    margin-top: var(--s, 10px);
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+}
+.hc-resolve-inline h2 {
+    margin-block: 0 var(--s, 10px);
+}
+.hc-resolve-buttons {
+    display: flex;
+    gap: var(--s, 10px);
+    margin-top: var(--m, 24px);
+}
+/* The heading band runs to the card's edges and takes the pane's top corners, so nothing in the pane is clipped and focus rings stay whole. */
+.hc-occurrence-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s, 10px);
+    margin: calc(var(--pane-padding, 24px) * -1) calc(var(--pane-padding, 24px) * -1) 0;
+    padding: 12px var(--pane-padding, 24px);
+    border-bottom: 1px solid rgba(155, 166, 179, 0.35);
+    background: var(--gray-050);
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+}
+.hc-occurrence-title {
+    min-width: 0;
+}
+.hc-occurrence-heading {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+.hc-occurrence-scope {
+    margin: 2px 0 0;
+    color: var(--light-text-color, var(--gray-550));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+/* The controls sit to the right of the heading when both fit, and wrap onto their own line under it when not. */
+.hc-occurrence-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s, 10px);
+    margin-inline-start: auto;
+}
+.hc-occurrence-controls .hc-filter-chip {
+    border-color: var(--blue-600);
+    background: var(--blue-050);
+    color: var(--blue-900);
+}
+.hc-occurrence-controls .hc-filter-chip:hover {
+    background: var(--blue-100);
+}
+.hc-occurrence-show {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.hc-occurrence-show-label {
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-occurrence-steps {
+    display: flex;
+    gap: 8px;
+}
+/* A button is a flex box, which drops the space between the arrow and its word. */
+.hc-occurrence-steps .btn {
+    gap: 4px;
+}
+.hc-occurrence-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.hc-occurrence-filter select {
+    max-width: 260px;
+}
+.hc-occurrence-link {
+    flex-shrink: 0;
+}
+.hc-shortcuts-hint {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    color: var(--light-text-color, var(--gray-550));
+    font-size: 12px;
+}
+.hc-hint-dismiss {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--small-border-radius, 4px);
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+.hc-hint-dismiss:hover {
+    background: var(--gray-100);
+    color: var(--text-color);
+}
+.hc-hint-dismiss-icon {
+    display: inline-flex;
+    width: 10px;
+    height: 10px;
+}
+.hc-hint-dismiss-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+/*
+ * The facts are one line of values, wrapping when they don't fit. Each separator sits in the
+ * middle of the gap before its value. The list runs to the card edges for its hairline, so above
+ * the hairline it clips its inline padding, less half a gap so focus rings still show; a value
+ * that wraps to the start of a line takes its separator into the clipped padding. The full-width
+ * band for the hairline reaches 4px either side of the bottom edge, because the border is drawn
+ * on whole device pixels and that edge can fall between them.
+ */
+.hc-occurrence-facts {
+    --hc-facts-gap: var(--s, 10px);
+    --hc-facts-clip: calc(var(--pane-padding, 24px) - var(--hc-facts-gap) / 2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px calc(var(--hc-facts-gap) * 2);
+    margin: 0 calc(var(--pane-padding, 24px) * -1);
+    padding: 10px var(--pane-padding, 24px);
+    border-bottom: 1px solid rgba(51, 64, 77, 0.1);
+    clip-path: polygon(
+        var(--hc-facts-clip) 0,
+        calc(100% - var(--hc-facts-clip)) 0,
+        calc(100% - var(--hc-facts-clip)) calc(100% - 4px),
+        100% calc(100% - 4px),
+        100% calc(100% + 4px),
+        0 calc(100% + 4px),
+        0 calc(100% - 4px),
+        var(--hc-facts-clip) calc(100% - 4px)
+    );
+}
+.hc-occurrence-fact {
+    position: relative;
+    min-width: 0;
+}
+.hc-occurrence-fact + .hc-occurrence-fact::before {
+    content: '';
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-start: calc(var(--hc-facts-gap) * -1 - 0.5px);
+    border-inline-start: 1px solid var(--gray-300);
+}
+.hc-occurrence-facts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.hc-occurrence-facts .hc-chip {
+    margin-inline-start: 0;
+}
+.hc-occurrence-facts .hc-location {
+    margin-top: 0;
+}
+/* The request leads the row on one line; the path gives way to an ellipsis and the title holds it whole. */
+.hc-occurrence-fact--request {
+    max-width: 100%;
+}
+.hc-occurrence-facts .hc-occurrence-request {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    overflow-wrap: normal;
+}
+.hc-occurrence-request .hc-chip,
+.hc-occurrence-request .hc-request-status {
+    flex: none;
+}
+.hc-occurrence-request-target {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hc-occurrence-none {
+    margin: var(--s, 10px) 0 0;
+}
+.hc-exception--occurrence {
+    margin-top: var(--m, 14px);
+}
+.hc-occurrence[aria-busy='true'] {
+    opacity: 0.6;
+}
+.hc-text-btn {
+    min-height: 24px;
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--link-color);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.hc-text-btn:hover {
+    text-decoration: underline;
+}
+.hc-request-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--s, 10px);
+    padding: 8px 10px;
+    border-radius: var(--small-border-radius, 4px);
+    border: 1px solid var(--hairline-color);
+    background: var(--white, #fff);
+}
+.hc-request-line .hc-request-url {
+    flex: 1 1 240px;
+    min-width: 0;
+    font-size: 13px;
+}
+.hc-request-method {
+    margin-inline-start: 0;
+}
+.hc-request-curl {
+    flex-shrink: 0;
+}
+.hc-request-url {
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-request-ua {
+    margin-top: 6px;
+}
+/*
+ * Each request and environment section is a row: a native disclosure whose summary holds the
+ * chevron, the title and a one-line summary, with the row's copy button beside it. A summary acts
+ * as a button, so the copy button sits outside it. The copy button comes first in the markup, so
+ * it is reached before an open section's content, and `order` draws it on the right, with a copy
+ * fallback under both. The rows share hairlines, so they read as one list.
+ */
+.hc-disclosures {
+    margin-top: var(--l, 24px);
+    border-top: 1px solid var(--hairline-color, var(--gray-200));
+}
+.hc-disclosure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--s, 10px);
+    border-bottom: 1px solid var(--hairline-color, var(--gray-200));
+}
+.hc-disclosure-details {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.hc-disclosure-tools {
+    display: flex;
+    flex: none;
+    order: 1;
+    align-items: center;
+    min-height: 40px;
+}
+.hc-disclosure-tools:empty {
+    display: none;
+}
+.hc-disclosure > .hc-copy-fallback {
+    flex-basis: 100%;
+    order: 2;
+    margin: 0 0 var(--m, 14px);
+}
+.hc-disclosure-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--s, 10px);
+    min-height: 40px;
+    padding: 8px 4px;
+    list-style: none;
+    cursor: pointer;
+}
+.hc-disclosure-toggle::-webkit-details-marker {
+    display: none;
+}
+.hc-disclosure-toggle:hover .hc-disclosure-title {
+    text-decoration: underline;
+}
+.hc-disclosure-toggle:focus-visible {
+    box-shadow: var(--focus-ring-inner);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
+.hc-disclosure-heading {
+    margin: 0;
+    font-size: inherit;
+}
+.hc-disclosure-chevron {
+    display: inline-flex;
+    align-self: center;
+    width: 10px;
+    height: 10px;
+    transition: transform 0.15s ease;
+}
+.hc-disclosure-chevron svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-disclosure-details[open] > .hc-disclosure-toggle .hc-disclosure-chevron {
+    transform: rotate(90deg);
+}
+.hc-disclosure-title {
+    font-weight: 600;
+}
+.hc-disclosure-count {
+    color: var(--light-text-color, var(--gray-550));
+    font-weight: 400;
+}
+.hc-disclosure-summary {
+    min-width: 0;
+    color: var(--light-text-color, var(--gray-550));
+    font-size: 12px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+}
+.hc-request-summary {
+    color: var(--text-color, var(--gray-800));
+}
+.hc-request-summary .hc-request-method {
+    margin-inline-start: 0;
+}
+.hc-request-target {
+    font-family: var(--hc-code-font);
+}
+.hc-request-status {
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-disclosure-content {
+    padding: 0 0 var(--m, 14px) 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .hc-disclosure-chevron {
+        transition: none;
+    }
+}
+.hc-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+/* Craft spaces pagination from a table.data sibling; this keeps that gap when the table sits in a scroller. */
+.hc-table-scroll + .pagination {
+    margin-block-start: 24px;
+}
+/* The user Error history screen shares its row with Craft's user details sidebar, so a long heading or path segment breaks instead of widening the table. */
+.hc-user-errors-table th a,
+.hc-user-errors-table .hc-path-part {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.hc-kv-table {
+    width: 100%;
+    min-width: 420px;
+    table-layout: fixed;
+    border: 1px solid var(--hairline-color, var(--gray-200));
+    border-collapse: collapse;
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+}
+.hc-kv-table tr + tr th,
+.hc-kv-table tr + tr td,
+.hc-kv-table tbody + tbody tr:first-child th,
+.hc-kv-table tbody + tbody tr:first-child td {
+    border-top: 1px solid var(--hairline-color, var(--gray-200));
+}
+.hc-kv-table th,
+.hc-kv-table td {
+    padding: 4px 6px;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+.hc-kv-table th {
+    width: 30%;
+    border-inline-end: 1px solid var(--hairline-color, var(--gray-200));
+    font-weight: 400;
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-rows-toggle-wrap {
+    margin-top: 6px;
+    text-align: center;
+}
+.hc-rows-toggle {
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--link-color);
+    font: inherit;
+    cursor: pointer;
+}
+.hc-rows-toggle:hover {
+    text-decoration: underline;
+}
+.hc-code-block {
+    max-height: 320px;
+    margin: 0;
+    padding: 8px 10px;
+    overflow: auto;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    color: var(--text-color, var(--gray-800));
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    white-space: pre;
+}
+.hc-code-key {
+    color: var(--blue-700, #1d4ed8);
+}
+.hc-code-string {
+    color: var(--emerald-700, #047857);
+}
+.hc-code-number {
+    color: var(--amber-800, #92400e);
+}
+.hc-code-bool,
+.hc-code-null {
+    color: var(--purple-700, #7e22ce);
+}
+.hc-code-muted {
+    color: var(--light-text-color, var(--gray-550));
+}
+/* Hiccup Personal Data utility. Prose and result blocks share one 44rem measure; tables stay full width. */
+.hc-erase {
+    --hc-erase-measure: 44rem;
+    --hc-erase-block: 44rem;
+}
+.hc-erase-prose {
+    max-width: var(--hc-erase-measure);
+}
+.hc-erase-prose > p + p {
+    margin-top: var(--s, 10px);
+}
+.hc-erase > hr {
+    margin: var(--xl, 32px) 0;
+}
+.hc-erase-about {
+    margin-top: var(--s, 10px);
+}
+.hc-erase-about ul,
+.hc-erase-points {
+    margin: var(--xs, 6px) 0;
+    padding-inline-start: 20px;
+    list-style: disc;
+}
+.hc-erase-about li + li,
+.hc-erase-points li + li {
+    margin-top: 2px;
+}
+.hc-erase-section > h2 {
+    margin-bottom: var(--s, 10px);
+}
+.hc-erase-section > * + * {
+    margin-top: var(--m, 14px);
+}
+.hc-erase-field {
+    max-width: 480px;
+}
+.hc-erase .buttons .btn,
+.hc-erase-modal .buttons .btn {
+    white-space: nowrap;
+}
+.hc-erase-result:not(:empty) {
+    margin-top: var(--xl, 32px);
+}
+.hc-erase-result > * + *,
+.hc-erase-group > * + * {
+    margin-top: var(--m, 14px);
+}
+.hc-erase-group + .hc-erase-group {
+    margin-top: var(--xl, 32px);
+}
+.hc-erase-group > h4 {
+    margin-bottom: 0;
+}
+.hc-erase-account {
+    max-width: var(--hc-erase-block);
+    padding-block: var(--m, 14px) 0;
+    border-top: 1px solid var(--hairline-color, var(--gray-200));
+}
+.hc-erase-account > * + * {
+    margin-top: var(--s, 10px);
+}
+.hc-erase-account-name {
+    font-size: 15px;
+    font-weight: 600;
+}
+.hc-erase-account-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--l, 24px);
+}
+.hc-erase-account-meta > * {
+    margin: 0;
+}
+/* The account's counts are dashboard widget figures, so label and number match the widget's. */
+.hc-erase-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin: 0;
+}
+.hc-erase-result .has-icon {
+    max-width: var(--hc-erase-measure);
+}
+.hc-erase-strong {
+    font-weight: 600;
+}
+.hc-erase-actions {
+    margin-top: var(--l, 24px);
+}
+.hc-erase-modal {
+    max-width: 560px;
+}
+.hc-erase-modal .body > * + * {
+    margin-top: var(--s, 10px);
+}
+.hc-erase-acknowledge {
+    margin-top: var(--m, 14px);
+}
+.hc-erase-list {
+    margin: var(--s, 10px) 0;
+    padding-inline-start: 20px;
+    list-style: disc;
+}
+.hc-erase-list li {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+}
+.hc-request-files {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-request-files li {
+    padding: 3px 0;
+    overflow-wrap: anywhere;
+}
+.hc-chip--visitor-bot,
+.hc-chip--visitor-possible-bot {
+    background: var(--gray-200);
+    color: var(--gray-800);
+}
+.hc-visitor-reasons {
+    display: inline-block;
+    margin-inline-start: 6px;
+}
+.hc-visitor-reasons summary {
+    cursor: pointer;
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-visitor-reasons ul {
+    margin: 4px 0 0;
+    padding-inline-start: 18px;
+    list-style: disc;
+}
+.hc-title {
+    min-width: 0;
+}
+#header .hc-title-heading {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 60.8125rem) {
+    #header:has(.hc-title) #action-buttons {
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        min-width: 0;
+    }
+    #header:has(.hc-title) .hc-header-form {
+        flex-wrap: wrap;
+    }
+}
+/*
+ * Each separator sits in the middle of the gap before its item and the row clips its inline
+ * edges, so an item that wraps to the start of a line takes its separator outside the row, where
+ * it isn't drawn. The gap is twice the spacing, so the separator has the spacing on either side;
+ * the pill and the tag take half of it back, as they have no separator after them.
+ */
+.hc-header-meta {
+    --hc-meta-gap: var(--s, 10px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px calc(var(--hc-meta-gap) * 2);
+    margin: 4px 0 0;
+    color: var(--gray-700);
+    font-size: 13px;
+    clip-path: inset(-8px 0);
+}
+.hc-header-meta > :not(.hc-header-meta-item) {
+    margin-inline-end: calc(var(--hc-meta-gap) * -1);
+}
+.hc-header-meta .hc-chip {
+    margin-inline-start: 0;
+}
+.hc-header-meta-item {
+    position: relative;
+}
+.hc-header-meta-item + .hc-header-meta-item::before {
+    content: '';
+    position: absolute;
+    inset-block: 2px;
+    inset-inline-start: calc(var(--hc-meta-gap) * -1 - 0.5px);
+    border-inline-start: 1px solid var(--gray-300);
+}
+/*
+ * Without scripting the menus can't open, so the Resolve split button shows as Resolve alone and
+ * the Show menu gives way to its select.
+ */
+@media (scripting: none) {
+    .hc-resolve-group > .menubtn {
+        display: none;
+    }
+    .hc-occurrence-show .menubtn {
+        display: none;
+    }
+    .hc-resolve-group > .btn:first-child {
+        border-start-end-radius: inherit;
+        border-end-end-radius: inherit;
+    }
+}
+/*
+ * Error page: the main column has no sheet of its own, so the page grey shows
+ * between the cards. Each section and each sidebar block is a white card.
+ * Craft paints a pane inside #content from --secondary-pane-bg
+ * (`#content .pane`, 1,1,0), so the cards outrank that rule and also set both
+ * pane variables for anything inside them that reads one.
+ */
+body.hc-error-page #content {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+body.hc-error-page #content > .pane,
+body.hc-error-page #content > .hc-issue-closed,
+body.hc-error-page .hc-card {
+    --pane-bg: var(--white);
+    --secondary-pane-bg: var(--white);
+    margin-block: 0 var(--l);
+    padding: var(--padding);
+    border: 0;
+    border-radius: var(--pane-border-radius);
+    background: var(--white);
+    box-shadow: var(--pane-shadow);
+}
+body.hc-error-page #content > .hc-issue-closed,
+body.hc-error-page .hc-card {
+    padding: var(--m);
+}
+/*
+ * The sticky header covers the top of the page, so in-page links stop short of it. The
+ * script sets --hc-header-height to the header's measured height, which grows when the
+ * heading or the buttons wrap; without it, the fallback allows for one row, or two below
+ * the width where the buttons wrap.
+ */
+body.hc-error-page #hc-exception,
+body.hc-error-page #hc-trace-heading,
+body.hc-error-page #hc-where-who,
+body.hc-error-page #hc-affected-users,
+body.hc-error-page #hc-occurrence,
+body.hc-error-page .hc-disclosure-details {
+    scroll-margin-block-start: calc(var(--hc-header-height, var(--header-height)) + var(--m));
+}
+@media (max-width: 60.8125rem) {
+    body.hc-error-page #hc-exception,
+    body.hc-error-page #hc-trace-heading,
+    body.hc-error-page #hc-where-who,
+    body.hc-error-page #hc-affected-users,
+    body.hc-error-page #hc-occurrence,
+    body.hc-error-page .hc-disclosure-details {
+        scroll-margin-block-start: calc(var(--hc-header-height, var(--header-height) * 2) + var(--m));
+    }
+}
+/* In-page links to the page's sections, as Craft's button group. */
+.hc-jump {
+    margin: 0 0 var(--m);
+}
+/*
+ * Craft's `.btn` and the plugin's flex rows set display, which beats the
+ * browser's own `[hidden]` rule, so a hidden button or row would still show.
+ */
+body.hc-error-page [hidden] {
+    display: none;
+}
+.hc-impact h2,
+.hc-where-who h2,
+.hc-panel h2 {
+    margin-block: 0 var(--s, 10px);
+}
+.hc-story {
+    display: flex;
+    gap: var(--xs, 6px);
+    align-items: flex-start;
+    margin: 0 0 var(--l, 24px);
+    color: var(--gray-700);
+}
+.hc-story-icon {
+    flex: none;
+    margin-top: 2px;
+}
+/*
+ * The exception panel. Sentences are set in the CP's own type, identifiers
+ * and code in the code font, a size up from the trace's lists so both read
+ * comfortably.
+ */
+.hc-exception {
+    container: hc-exception / inline-size;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.hc-exception code {
+    font-family: var(--hc-code-font);
+    font-size: 13px !important;
+    overflow-wrap: anywhere;
+}
+.hc-exception :where(p, pre) {
+    margin: 0;
+}
+.hc-exception-part + .hc-exception-part {
+    margin-top: var(--m, 14px);
+    padding-top: var(--m, 14px);
+    border-top: 1px solid var(--hairline-color);
+}
+.hc-exception-what > * + * {
+    margin-top: 6px;
+}
+.hc-exception-condition {
+    font-weight: 600;
+}
+.hc-exception-message {
+    overflow-wrap: anywhere;
+}
+.hc-exception-message.hc-clamped {
+    max-height: calc(1.5em * 4);
+    overflow: hidden;
+}
+.hc-exception-tail,
+.hc-exception-details {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+/* A lead the heading turned down as a path or SQL, and lines that read as data, are set as code. */
+.hc-exception-lead--code,
+.hc-exception-tail--code,
+.hc-exception-raw {
+    font-family: var(--hc-code-font);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.hc-exception-lead + .hc-exception-tail {
+    margin-top: 6px;
+}
+.hc-exception-more {
+    padding-inline: 0;
+}
+.hc-exception-clue {
+    display: block;
+    color: var(--light-text-color, var(--gray-550));
+}
+/*
+ * The exception's facts: a label column in the CP's light text and a value column, as the
+ * read-only label and value rows of Craft's metadata panes. Labels and plain values are in
+ * the CP's type; class, method and paths are code. The label column is fixed so the values line
+ * up from row to row. Below 32rem each label sits over its value.
+ */
+.hc-exception-facts {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+}
+.hc-exception-fact {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    column-gap: var(--l, 24px);
+    align-items: baseline;
+}
+.hc-exception-fact > dt {
+    color: var(--light-text-color, var(--gray-550));
+}
+.hc-exception-fact > dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+@container hc-exception (width < 32rem) {
+    .hc-exception-facts {
+        gap: var(--s, 10px);
+    }
+    .hc-exception-fact {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.hc-exception-codes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-exception-codes li + li {
+    margin-inline-start: var(--s, 10px);
+    padding-inline-start: var(--s, 10px);
+    border-inline-start: 1px solid var(--hairline-color);
+}
+/* Craft boxes code inside a paragraph; a fact or a path on its own line is not code within a sentence. */
+.hc-exception-fact code,
+.hc-exception-raw-file code {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.hc-exception-source {
+    margin-top: 2px;
+}
+.hc-exception-sql-head {
+    display: flex;
+    gap: var(--s, 10px);
+    align-items: center;
+    justify-content: space-between;
+}
+.hc-exception-subhead {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.hc-exception-code {
+    margin-top: 6px;
+    padding: 10px 14px;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    font-family: var(--hc-code-font);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.hc-exception-code > code {
+    display: block;
+    font-size: 1em !important;
+}
+/* The code inside the box is clamped, not the box, so the padding never shows part of a fifth line. */
+.hc-exception-code.hc-clamped > code {
+    max-height: calc(1.6em * 4);
+    overflow: hidden;
+}
+/* Each line of SQL is a block, so a line too long for the box wraps with a hanging indent. */
+.hc-sql-line {
+    display: block;
+    padding-inline-start: 4ch;
+    text-indent: -4ch;
+}
+.hc-sql-mark {
+    border-radius: 2px;
+    background: var(--yellow-100);
+    box-shadow: 0 0 0 1px var(--yellow-300);
+    color: inherit;
+}
+.hc-exception-note {
+    margin-top: 6px;
+    font-size: 13px;
+}
+.hc-exception-links {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-exception-link + .hc-exception-link {
+    border-top: 1px solid var(--hairline-color);
+}
+.hc-exception-link-row,
+.hc-exception-disclosure > summary {
+    padding-block: 6px;
+    overflow-wrap: anywhere;
+}
+.hc-exception-disclosure > summary {
+    cursor: pointer;
+}
+.hc-exception-original .hc-exception-disclosure > summary {
+    padding-block: 0;
+    color: var(--link-color);
+}
+.hc-exception-caused {
+    margin-inline-start: var(--s, 10px);
+    padding-inline-start: var(--s, 10px);
+    border-inline-start: 1px solid var(--hairline-color);
+}
+.hc-exception-original .hc-exception-chain {
+    margin-bottom: var(--s, 10px);
+}
+.hc-exception .hc-exception-link-file {
+    font-size: 12px !important;
+}
+.hc-exception-raw {
+    margin: 6px 0 var(--s, 10px);
+    padding: 10px 14px;
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+}
+.hc-exception-raw-file {
+    margin-bottom: var(--s, 10px);
+}
+/*
+ * The three impact figures sit in a row on the pane itself, with no boxes: the label in the
+ * CP's light text, the figure in its heading weight, and under it what the figure covers.
+ */
+.hc-impact-cells {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--m, 14px) var(--xl, 24px);
+    margin: 0;
+}
+.hc-impact-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.hc-impact-cell dt {
+    color: var(--light-text-color, var(--gray-550));
+    font-size: 13px;
+}
+.hc-impact-cell dd {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.hc-impact-value {
+    color: var(--text-color);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.hc-impact-value--text {
+    font-size: 15px;
+}
+a.hc-impact-link {
+    align-self: flex-start;
+    color: var(--link-color);
+}
+a.hc-impact-link:hover {
+    text-decoration: underline;
+}
+.hc-impact-unit {
+    color: var(--gray-700);
+    font-size: 12px;
+}
+/* A wrapped sub-line never ends on a single word. */
+.hc-impact-sub {
+    color: var(--gray-550);
+    font-size: 12px;
+    text-wrap: pretty;
+}
+/*
+ * One fixed palette and chart look for the error chart, its legend, the Impact breakdown share
+ * fills and the dashboard widget. It sits on :root because the widget renders outside the
+ * error page. People (blue-600) and Bots (blue-300) are one hue in two shades: People is
+ * 5.17:1 on white, Bots 1.80:1, and the two are 2.87:1 apart. Bots is under 3:1 on white,
+ * so the legend, the totals, the readout and the hidden table name each series. The tick
+ * labels (gray-500) are 5.29:1. The code font is Craft's own `code` stack.
+ */
+:root {
+    --hc-series-people: var(--blue-600);
+    --hc-series-bots: var(--blue-300);
+    --hc-series-total: var(--gray-500);
+    --hc-series-unclassified: repeating-linear-gradient(135deg, var(--gray-400) 0 2px, var(--gray-200) 2px 4px);
+    --hc-chart-height: 96px;
+    --hc-chart-gridline: var(--gray-100);
+    --hc-chart-bar-max: 24px;
+    --hc-code-font: SFMono-Regular, Consolas, "Liberation Mono", Menlo, Courier, monospace;
+}
+.hc-chart-figure {
+    margin: var(--m, 14px) 0 0;
+}
+/* The tick labels sit in a gutter on the left, as wide as the longest one; the gridlines, the bars and the date labels start after it. */
+.hc-chart-plot {
+    --hc-chart-gutter: calc(var(--hc-chart-tick-chars, 1) * 1ch + 8px);
+    position: relative;
+    container-type: inline-size;
+    padding-inline-start: var(--hc-chart-gutter);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+.hc-chart-grid {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: var(--hc-chart-height);
+    pointer-events: none;
+}
+.hc-chart-gridline {
+    position: absolute;
+    inset-inline: var(--hc-chart-gutter) 0;
+    border-top: 1px dashed var(--hc-chart-gridline);
+}
+.hc-chart-tick {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: calc(100% + 6px);
+    color: var(--gray-500);
+    line-height: 1;
+    transform: translateY(-50%);
+}
+/* The gap is 30% of a column's share of the width, so it narrows as the columns grow in number, between 1px and 5px. */
+.hc-chart {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: clamp(1px, calc(100% / var(--hc-chart-cols, 30) * 0.3), 5px);
+    height: var(--hc-chart-height);
+}
+.hc-chart-col {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    height: 100%;
+}
+.hc-chart-col--empty::before {
+    content: '';
+    width: 100%;
+    max-width: var(--hc-chart-bar-max);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--gray-200);
+}
+.hc-chart-col--active {
+    background: var(--gray-100);
+}
+/* The chart is one tab stop and the focus ring marks the bar being read. Forced-colors mode drops box shadows, so the transparent outline is the ring it draws. */
+.hc-chart:focus {
+    outline: none;
+}
+.hc-chart:focus-visible .hc-chart-col--active {
+    z-index: 1;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
+.hc-chart-bar {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--hc-chart-bar-max);
+    min-height: 2px;
+}
+.hc-chart-col > .hc-chart-bar:first-child {
+    border-start-start-radius: 3px;
+    border-start-end-radius: 3px;
+}
+/* A 2px see-through seam between stacked segments: the lower one's top border, with its fill kept off the border. */
+.hc-chart-bar + .hc-chart-bar {
+    min-height: 4px;
+    border-top: 2px solid transparent;
+    background-clip: padding-box;
+}
+.hc-chart-bar--people {
+    background: var(--hc-series-people);
+}
+.hc-chart-bar--bots {
+    background: var(--hc-series-bots);
+}
+.hc-chart-bar--total,
+.hc-chart-bar--system {
+    background: var(--hc-series-total);
+}
+/* Not classified is striped grey, so it never reads as one of the measured series. */
+.hc-chart-bar--unclassified {
+    background: var(--hc-series-unclassified);
+}
+.hc-chart-marker {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(50% - 1px);
+    border-inline-start: 2px dashed var(--blue-600);
+}
+/* Each date label is centred on its column; the first and last keep to the plot's edges. */
+.hc-chart-axis {
+    position: relative;
+    height: 1.4em;
+    margin-top: 6px;
+    color: var(--gray-550);
+    white-space: nowrap;
+}
+.hc-chart-axis-label {
+    position: absolute;
+    inset-inline-start: var(--hc-chart-at);
+    transform: translateX(-50%);
+}
+.hc-chart-axis-label--start {
+    inset-inline-start: 0;
+    transform: none;
+}
+.hc-chart-axis-label--end {
+    inset-inline: auto 0;
+    transform: none;
+}
+@container (max-width: 30rem) {
+    .hc-chart-axis-label--mid {
+        display: none;
+    }
+}
+.hc-chart-readout {
+    min-height: 1.5em;
+    margin: 6px 0 0;
+    color: var(--text-color);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.hc-chart-caption {
+    margin-top: 6px;
+    color: var(--gray-550);
+    font-size: 12px;
+}
+.hc-chart-caption-text {
+    display: block;
+}
+/* The widget's key: one row of the series with their totals, then the info icon that defines them. */
+.hc-chart-key {
+    display: flex;
+    align-items: center;
+    gap: 6px 10px;
+}
+.hc-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+.hc-chart-figure--compact .hc-chart-legend {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-chart-figure--compact .hc-chart-legend strong {
+    color: var(--text-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+/*
+ * In the widget the readout takes the key's row, over it, while the pointer is on the
+ * plot or the chart has focus, so the day being read costs no height. It stays in the
+ * accessibility tree when it can't be seen, so the live region is always announced.
+ */
+.hc-chart-figure--compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.hc-chart-figure--compact > .hc-chart-readout,
+.hc-chart-figure--compact > .hc-chart-caption {
+    grid-row: 2;
+    grid-column: 1;
+}
+.hc-chart-figure--compact > .hc-chart-readout {
+    z-index: 1;
+    min-height: 0;
+    background: var(--white, #fff);
+    opacity: 0;
+    pointer-events: none;
+}
+.hc-chart-figure--compact > .hc-chart-readout:empty {
+    margin: 0;
+}
+.hc-chart-figure--compact:has(.hc-chart-plot:hover, .hc-chart:focus) > .hc-chart-readout:not(:empty) {
+    opacity: 1;
+}
+.hc-chart-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-inline-end: 5px;
+    border-radius: 50%;
+    vertical-align: -1px;
+}
+.hc-chart-swatch--people {
+    background: var(--hc-series-people);
+}
+.hc-chart-swatch--bots {
+    background: var(--hc-series-bots);
+}
+.hc-chart-swatch--total,
+.hc-chart-swatch--system {
+    background: var(--hc-series-total);
+}
+.hc-chart-swatch--unclassified {
+    background: var(--hc-series-unclassified);
+}
+.hc-chart-note {
+    margin: 6px 0 0;
+    color: var(--gray-550);
+    font-size: 12px;
+}
+.hc-chart-swatch--event {
+    width: 0;
+    border-radius: 0;
+    border-inline-start: 2px dashed var(--blue-600);
+}
+/*
+ * Forced colours drop background colours, gradients and box shadows, so the bars and
+ * swatches would vanish. They keep their own rendering here, in system colours: People
+ * and single-series bars solid, Bots hollow inside a solid outline, the count-only part of
+ * a split chart hollow inside a dashed outline in the muted text colour, and the gridlines
+ * in that muted colour too. Each series differs by its shape as well as its colour.
+ */
+@media (forced-colors: active) {
+    .hc-chart-bar,
+    .hc-chart-swatch,
+    .hc-chart-gridline,
+    .hc-chart-col--empty::before {
+        forced-color-adjust: none;
+    }
+    .hc-chart-tick {
+        forced-color-adjust: auto;
+    }
+    .hc-chart-bar--people,
+    .hc-chart-bar--total,
+    .hc-chart-swatch--people {
+        background: CanvasText;
+    }
+    .hc-chart-col--empty::before {
+        background: GrayText;
+    }
+    .hc-chart-bar--bots,
+    .hc-chart-swatch--bots {
+        background: Canvas;
+        outline: 1px solid CanvasText;
+        outline-offset: -1px;
+    }
+    .hc-chart--split .hc-chart-bar--total,
+    .hc-chart-bar--system,
+    .hc-chart-swatch--total,
+    .hc-chart-swatch--system {
+        background: Canvas;
+        outline: 1px dashed GrayText;
+        outline-offset: -1px;
+    }
+    .hc-chart-bar--unclassified,
+    .hc-chart-swatch--unclassified {
+        background: Canvas;
+        outline: 1px dotted GrayText;
+        outline-offset: -1px;
+    }
+    .hc-chart-gridline {
+        border-top-color: GrayText;
+    }
+    .hc-chart-swatch--event {
+        border-inline-start-color: CanvasText;
+    }
+}
+/* The error page chart puts its one-line caption and its legend, with the totals for the bars shown, above the plot. */
+.hc-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin: 0 0 10px;
+}
+.hc-chart-head .hc-chart-caption-text {
+    color: var(--gray-700);
+}
+.hc-chart-head .hc-chart-legend strong {
+    color: var(--text-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+/*
+ * Occurrences by visitor type: one 8px bar split by visitor class in a fixed order, with a 1px
+ * white seam. Each segment's inline `flex: <count> 1 0` sizes it by its count, so the segments
+ * always fill the bar exactly. The visitor classes are blue-700, blue-500, blue-300 and blue-100
+ * inside a blue-500 outline, which keeps possible bots at 3:1 against white; console, queue and
+ * log is the chart's grey, and not classified its grey stripes. The legend under the bar names
+ * each class with its count, so no class is told apart by colour alone.
+ */
+.hc-who {
+    margin-top: var(--m, 14px);
+}
+.hc-impact .hc-who-heading {
+    margin: 0;
+    color: var(--gray-550);
+    font-size: 12px;
+    font-weight: 600;
+}
+.hc-who-desc {
+    margin: 0 0 6px;
+    font-size: 12px;
+}
+.hc-who-bar {
+    display: flex;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--gray-100);
+}
+.hc-who-segment {
+    box-sizing: border-box;
+    height: 100%;
+}
+.hc-who-segment + .hc-who-segment {
+    border-inline-start: 1px solid var(--white, #fff);
+}
+.hc-who-segment--user {
+    background: var(--blue-700);
+}
+.hc-who-segment--likely-human {
+    background: var(--blue-500);
+}
+.hc-who-segment--bot {
+    background: var(--blue-300);
+}
+.hc-who-segment--possible-bot {
+    background: var(--blue-100);
+    box-shadow: inset 0 0 0 1px var(--blue-500);
+}
+.hc-who-segment--system {
+    background: var(--hc-series-total);
+}
+.hc-who-segment--unclassified {
+    background: var(--hc-series-unclassified);
+}
+.hc-who-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 6px 0 0;
+    padding: 0;
+    color: var(--gray-700);
+    font-size: 12px;
+    list-style: none;
+}
+.hc-who-legend strong {
+    color: var(--text-color);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.hc-who-share {
+    color: var(--gray-550);
+    font-variant-numeric: tabular-nums;
+}
+.hc-who-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-inline-end: 5px;
+    border-radius: 50%;
+    vertical-align: -1px;
+}
+/* Forced colours drop the fills, so every segment and swatch keeps a border and the legend carries the counts. */
+@media (forced-colors: active) {
+    .hc-who-segment,
+    .hc-who-swatch {
+        border: 1px solid CanvasText;
+    }
+}
+.hc-where-who {
+    container: hc-where-who / inline-size;
+}
+/*
+ * Impact breakdown is one pane of plain sections, each opened by a hairline: no boxes, no
+ * header bands. The lists sit two to a row (Pages and Sites, then Plans and User groups),
+ * one below 44rem; each keeps its own height, and the lists from the second row on take a
+ * hairline of their own.
+ */
+.hc-ww-section {
+    margin-top: var(--m, 14px);
+    padding-top: var(--m, 14px);
+    border-top: 1px solid var(--hairline-color);
+}
+.hc-breakdown {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--xl, 24px);
+}
+.hc-breakdown > .hc-breakdown-group:nth-child(n + 3) {
+    margin-top: var(--m, 14px);
+    padding-top: var(--m, 14px);
+    border-top: 1px solid var(--hairline-color);
+}
+@container hc-where-who (width < 44rem) {
+    .hc-breakdown {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .hc-breakdown > .hc-breakdown-group:nth-child(2) {
+        margin-top: var(--m, 14px);
+        padding-top: var(--m, 14px);
+        border-top: 1px solid var(--hairline-color);
+    }
+}
+.hc-breakdown-group {
+    min-width: 0;
+}
+.hc-breakdown-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    margin-bottom: 4px;
+}
+.hc-where-who h3,
+.hc-where-who .hc-compact-heading,
+.hc-breakdown-group .hc-breakdown-head h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+/*
+ * The list holds four columns (label, a 110px track, count, share) and each row takes them
+ * as a subgrid, so the bars and numbers line up down a list whatever the width of each
+ * count. The count column is at least five digits and a separator wide in every list, and
+ * the list stops at a reading measure, so a label stays near its bar on a wide pane. Every
+ * bar is a share of all the error's occurrences. The bar is blue-600 on a
+ * gray-100 track, 4.36:1; the muted share is gray-550, 5.88:1 on white and 5.40:1 on the
+ * blue-050 of a filtering row, where the link-coloured label is 4.75:1.
+ */
+.hc-rank-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--hc-rank-bar, 110px) minmax(var(--hc-rank-count, 6ch), auto) auto;
+    column-gap: 8px;
+    max-width: var(--hc-rank-measure, 40rem);
+    margin: 0 -8px;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+}
+.hc-rank-list > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+}
+.hc-rank-list > li[hidden] {
+    display: none;
+}
+.hc-rank-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding: 5px 8px;
+    border-radius: 3px;
+    color: var(--text-color);
+}
+a.hc-rank-row:hover,
+a.hc-rank-row:focus-visible {
+    background-color: var(--gray-050);
+    color: var(--text-color);
+    text-decoration: none;
+}
+a.hc-rank-row .hc-rank-label,
+.hc-compact-link {
+    color: var(--link-color);
+}
+a.hc-rank-row:hover .hc-rank-label,
+.hc-compact-link:hover .hc-compact-value {
+    text-decoration: underline;
+}
+/* Craft's inner ring, as on its menu items and cards. Forced-colors mode drops box shadows, so the transparent outline is the ring it draws. */
+a.hc-rank-row:focus-visible,
+.hc-compact-link:focus-visible {
+    box-shadow: var(--focus-ring-inner);
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
+.hc-rank-name {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+.hc-rank-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hc-rank-label--path {
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+}
+.hc-rank-track {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--gray-100);
+}
+.hc-rank-fill {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--blue-600);
+}
+.hc-rank-count {
+    text-align: end;
+    white-space: nowrap;
+}
+.hc-rank-share {
+    min-width: 3ch;
+    color: var(--gray-550);
+    text-align: end;
+    white-space: nowrap;
+}
+.hc-rank-row--missing .hc-rank-label {
+    color: var(--gray-550);
+}
+/* A tag value recorded as empty: muted and italic, so "(empty)" never reads as a value someone typed. */
+a.hc-rank-row .hc-rank-label.hc-empty-value,
+.hc-compact-link .hc-compact-value.hc-empty-value,
+.hc-empty-value {
+    color: var(--gray-550);
+    font-style: italic;
+}
+.hc-rank-row--missing .hc-rank-fill {
+    background: var(--gray-400);
+}
+/*
+ * The row the occurrence filter is on: a blue-050 fill, a blue-600 edge on its start side,
+ * and the word Filtering in blue-700 (6.16:1 on the fill), so the state never rests on
+ * colour alone.
+ */
+a.hc-rank-row.hc-filtering,
+.hc-compact-link.hc-filtering,
+tr.hc-filtering > th,
+tr.hc-filtering > td {
+    position: relative;
+    background-color: var(--blue-050);
+}
+a.hc-rank-row.hc-filtering::before,
+.hc-compact-link.hc-filtering::before,
+tr.hc-filtering > th::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--blue-600);
+}
+.hc-rank-filtering {
+    flex: none;
+    color: var(--blue-700);
+    font-size: 11px;
+    font-weight: 600;
+}
+.hc-rank-num .hc-rank-filtering {
+    margin-inline-start: 6px;
+}
+/* How many of a row's occurrences still have details to open, when fewer than it counts. */
+.hc-rank-kept {
+    flex: none;
+    color: var(--gray-550);
+    font-size: 11px;
+    font-weight: normal;
+    white-space: nowrap;
+}
+.hc-rank-num .hc-rank-kept {
+    display: block;
+}
+/* Without subgrid each row lays out its own four columns, so the numbers line up only when the counts are the same width. */
+@supports not (grid-template-columns: subgrid) {
+    .hc-rank-list > li {
+        display: block;
+    }
+    .hc-rank-row {
+        grid-template-columns: minmax(0, 1fr) var(--hc-rank-bar, 110px) minmax(var(--hc-rank-count, 6ch), auto) auto;
+        column-gap: 8px;
+    }
+}
+@container hc-where-who (width < 24rem) {
+    .hc-rank-list {
+        --hc-rank-bar: 48px;
+    }
+}
+.hc-breakdown-group .hc-rows-toggle-wrap {
+    margin: 2px 0 0;
+    text-align: start;
+}
+.hc-breakdown-group .hc-rows-toggle {
+    padding-inline: 0;
+}
+.hc-breakdown-note {
+    margin: 0;
+    color: var(--gray-550);
+    font-size: 12px;
+}
+/* How many occurrences were recorded against how many still have details, said once for the whole breakdown. */
+.hc-kept-summary {
+    margin: 0;
+}
+/* Browser and OS sit behind a disclosure, drawn as the occurrence pane's request and environment rows. */
+.hc-ww-more {
+    padding-top: 0;
+}
+.hc-ww-more > .hc-disclosure-toggle {
+    padding-inline: 0;
+}
+/* The gap under the toggle keeps each 22px-tall link 24px clear of it, as WCAG 2.5.8 asks. */
+.hc-ww-more > .hc-compact-lines {
+    padding-block: 4px;
+}
+/* Browser and OS: one wrapping line each, the heading then the values split by middle dots. */
+.hc-compact-lines {
+    display: grid;
+    gap: 6px;
+}
+.hc-compact-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+}
+.hc-compact-heading {
+    flex: none;
+    min-width: 4.5rem;
+}
+/*
+ * Each dot sits in the gap before its value and the list clips its inline edges, so a value that
+ * wraps to the start of a line takes its dot outside the list, where it isn't drawn.
+ */
+.hc-compact-list {
+    --hc-dot-gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px calc(var(--hc-dot-gap) * 2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-variant-numeric: tabular-nums;
+    clip-path: inset(-4px 0);
+}
+.hc-compact-list > li {
+    position: relative;
+}
+.hc-compact-list > li + li::before {
+    content: '\00B7' / '';
+    position: absolute;
+    inset-inline-start: calc(var(--hc-dot-gap) * -2);
+    width: calc(var(--hc-dot-gap) * 2);
+    color: var(--gray-550);
+    text-align: center;
+}
+.hc-compact-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+.hc-compact-link:hover {
+    text-decoration: none;
+}
+.hc-compact-link.hc-filtering {
+    padding-inline-start: 8px;
+}
+.hc-compact-share,
+.hc-compact-muted {
+    color: var(--gray-550);
+}
+.hc-compact-muted,
+.hc-compact-plain {
+    padding: 1px 4px;
+}
+@media (forced-colors: active) {
+    .hc-rank-track {
+        border: 1px solid CanvasText;
+    }
+    /* As specific as the missing row's gray fill, which comes earlier, so every bar takes CanvasText. */
+    .hc-rank-row .hc-rank-fill {
+        forced-color-adjust: none;
+        background: CanvasText;
+    }
+    a.hc-rank-row.hc-filtering::before,
+    .hc-compact-link.hc-filtering::before,
+    tr.hc-filtering > th::before {
+        forced-color-adjust: none;
+        background: Highlight;
+    }
+}
+/* Paths break only after a slash and emails only before the @: each part stays whole and the template puts a <wbr> between parts. */
+.hc-where-who .hc-path {
+    overflow-wrap: normal;
+}
+.hc-path-part,
+.hc-email-part {
+    white-space: nowrap;
+}
+.hc-users h3 {
+    margin: 0 0 6px;
+}
+.hc-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.hc-where-who tbody th {
+    font-weight: 400;
+}
+.hc-rank-num {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+/*
+ * Error page sidebar, built from the entry sidebar's own parts: a small
+ * uppercase title over a `.meta` pane of label and value rows. Craft offsets
+ * and colours its pane titles through `.details > fieldset > legend`; these
+ * titles are headings, so the same values are set on them here.
+ */
+body.hc-error-page .details > .hc-sidebar-section:not(:first-child) {
+    margin-block: var(--spacing);
+}
+body.hc-error-page .details > .hc-sidebar-section > .hc-sidebar-heading {
+    margin-block: 0 var(--s);
+    margin-inline: calc(var(--m) - var(--padding)) 0;
+    color: var(--gray-600);
+    font-weight: 400;
+}
+body.hc-error-page .details > .hc-sidebar-section > .hc-sidebar-heading:has(+ .hc-sidebar-note) {
+    margin-block-end: 2px;
+}
+body.hc-error-page .details > .hc-sidebar-section > .hc-sidebar-note {
+    margin-block: 0 var(--s);
+    margin-inline: calc(var(--m) - var(--padding)) 0;
+    font-size: 12px;
+}
+.hc-facts,
+.hc-activity {
+    margin-block-start: 0;
+    list-style: none;
+}
+/* The values are text rather than controls, so they take the label's padding and line height to share its first line, and a value's lines stack. */
+.hc-facts > .field > .input,
+.hc-activity > .field > .input {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+    padding-block: 12px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+.hc-facts > .field > .heading,
+.hc-activity > .field > .heading {
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+}
+.hc-activity > .field > .heading {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+}
+.hc-fact-note,
+.hc-activity-by {
+    font-size: 12px;
+}
+/* A note runs the full width of its row, under the action and the time. */
+.hc-activity > .field:has(> .hc-note) {
+    padding-block-end: 12px;
+}
+.hc-activity > .field > .hc-note {
+    box-sizing: border-box;
+    width: calc(100% - var(--m) * 2);
+    margin-inline: var(--m);
+}
+.hc-activity-empty {
+    padding: 12px var(--m);
+    line-height: 18px;
+}
+@media only screen and (max-width: 1024px) {
+    .hc-impact-cells {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-flow: row;
+    }
+}
+@media only screen and (max-width: 767px) {
+    .hc-impact-cells {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.hc-kv-rows {
+    margin: 0;
+}
+.hc-kv-rows .data {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px var(--s, 10px);
+    margin: 0;
+    padding: 4px 0;
+}
+.hc-kv-rows dt {
+    flex: 0 0 min(100%, 160px);
+    color: var(--gray-550);
+}
+.hc-kv-rows dd {
+    flex: 1 1 200px;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.modal.hc-shortcuts-modal {
+    width: 440px;
+    max-width: calc(100vw - 20px);
+}
+.hc-shortcuts-list {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px var(--m, 14px);
+    margin: 0 0 var(--l, 24px);
+}
+.hc-shortcuts-list dt {
+    display: flex;
+    gap: 4px;
+}
+.hc-shortcuts-list dd {
+    margin: 0;
+}
+.hc-shortcuts-list kbd {
+    min-width: 22px;
+    padding: 1px 6px;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--small-border-radius, 4px);
+    background: var(--gray-050);
+    font-family: var(--hc-code-font);
+    font-size: 12px;
+    text-align: center;
+}
+/*
+ * Dashboard widget: three plain figures sharing the width, then the chart, then one two-line row
+ * per error with its count and last seen time on the right. A figure takes at least 4.75rem, enough
+ * for a five-figure count, so the three share even a one-column widget, and only a narrower one
+ * wraps the third under the first. A label that wraps there pushes its number down, so the numbers
+ * sit at the foot of each cell and stay level.
+ */
+.hc-widget-filters {
+    margin: 0 0 8px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-widget-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+    gap: 8px 10px;
+    margin: 0;
+}
+.hc-widget-figure {
+    display: flex;
+    flex-direction: column;
+}
+.hc-widget-figure dt {
+    color: var(--gray-550);
+    font-size: 12px;
+}
+.hc-widget-figure dd {
+    margin: auto 0 0;
+    padding-top: 2px;
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+.hc-widget {
+    --hc-chart-height: 72px;
+}
+.hc-widget .hc-chart-figure {
+    margin-top: 12px;
+}
+.hc-widget-empty {
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--hairline-color, var(--gray-100));
+    font-size: 12px;
+}
+.hc-widget-list-heading.h6 {
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--hairline-color, var(--gray-100));
+}
+.hc-widget-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.hc-widget-error {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 7px 0;
+    border-top: 1px solid var(--hairline-color, var(--gray-100));
+}
+.hc-widget-error:first-child {
+    border-top: 0;
+}
+/*
+ * The heading runs in full as inline text, and the state chip follows its last word, moving to the
+ * next line whole when it doesn't fit there. A namespace or path with no spaces breaks anywhere.
+ */
+.hc-widget-title {
+    grid-area: 1 / 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.hc-widget-title .hc-chip {
+    margin-inline-start: 2px;
+    white-space: nowrap;
+}
+.hc-widget-meta {
+    grid-area: 2 / 1;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.hc-widget-count {
+    grid-area: 1 / 2;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+.hc-widget-seen {
+    grid-area: 2 / 2;
+    font-size: 12px;
+    text-align: end;
+    white-space: nowrap;
+}
+.hc-widget-footer {
+    margin: 8px 0 0;
+}
+/*
+ * User Error history screen. The plugin's name sits beside the heading and the inbox link at the
+ * heading's end, wrapping under it in a narrow pane. The period sits once at the top right of the
+ * figures. Each figure takes the dashboard widget's figure class, so label and number match the
+ * widget's; the four spread from edge to edge and wrap in a narrow pane. The filter fields sit side
+ * by side with their labels above, as Craft's own fields have them. Rows follow the inbox table: a
+ * hairline between rows, a light line in the control panel's face under the heading with only the
+ * page path in the code face, and the count a step larger, end-aligned in tabular figures. The note
+ * that a user's occurrences are gone runs a size smaller at the end of that line, moving whole to
+ * the next line when it doesn't fit.
+ */
+.hc-user-errors-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--s, 10px);
+    margin-block-end: var(--m, 14px);
+}
+.hc-user-errors-head h2 {
+    margin: 0;
+}
+.hc-user-errors-head-link {
+    margin-inline-start: auto;
+}
+.hc-user-figures {
+    margin-block-end: var(--l, 24px);
+}
+.hc-user-figures > p {
+    margin: 0 0 4px;
+    text-align: end;
+}
+.hc-user-figures dl {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin: 0;
+}
+.hc-user-errors-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s, 10px) var(--m, 14px);
+    margin-block-end: var(--m, 14px);
+}
+.hc-user-errors-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+table.data.hc-user-errors-table tbody tr + tr > th,
+table.data.hc-user-errors-table tbody tr + tr > td {
+    border-block-start-color: var(--hairline-color);
+}
+table.data.hc-user-errors-table .hc-user-error-cell {
+    min-width: 15em;
+    font-weight: 400;
+}
+.hc-user-error-line {
+    margin-top: 2px;
+    font-size: 12px;
+}
+.hc-user-error-path {
+    font-family: var(--hc-code-font);
+}
+.hc-user-error-expired {
+    display: inline-block;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.hc-user-error-expired-icon {
+    display: inline-flex;
+    width: 11px;
+    height: 11px;
+    margin-inline-end: 4px;
+    vertical-align: -1px;
+}
+.hc-user-error-expired-icon svg {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.hc-user-errors-table .hc-num {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.hc-user-errors-table td[data-hc-user-error-count] > strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+.hc-user-error-status {
+    white-space: nowrap;
+}
+.hc-user-errors-inbox {
+    margin-block-start: var(--m, 14px);
+}

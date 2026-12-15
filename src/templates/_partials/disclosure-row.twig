@@ -1,0 +1,28 @@
+<div class="hc-disclosure">
+    <div class="hc-disclosure-tools">
+        {%- block copy -%}
+            {%- if (copyText ?? '') is not empty -%}
+                <button type="button" class="btn small hc-copy-btn" data-icon="clipboard" data-hc-copy-text="{{ copyText }}" aria-label="{{ copyLabel }}" title="{{ copyLabel }}" hidden></button>
+            {%- endif -%}
+        {%- endblock -%}
+    </div>
+    <details class="hc-disclosure-details" id="{{ id }}" data-hc-section{% if open ?? false %} open{% endif %}>
+        <summary class="hc-disclosure-toggle">
+            <span class="hc-disclosure-chevron" aria-hidden="true">{{ iconSvg('chevron-right') }}</span>
+            <h3 class="hc-disclosure-heading" id="{{ headingId }}">
+                <span class="hc-disclosure-title">
+                    {{- title -}}
+                    {%- if (count ?? null) is not null %} <span class="hc-disclosure-count">({{ count|number }})</span>{% endif -%}
+                </span>
+            </h3>
+            {%- block summary -%}
+                {%- if (summary ?? [])|length %}
+                    <span class="hc-disclosure-summary">{{ summary|join(' · ') }}</span>
+                {%- endif -%}
+            {%- endblock -%}
+        </summary>
+        <div class="hc-disclosure-content">
+            {% block content %}{% endblock %}
+        </div>
+    </details>
+</div>

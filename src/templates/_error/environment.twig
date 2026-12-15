@@ -1,0 +1,60 @@
+{% set requestTypeLabels = {
+    site: 'Site request'|t('hiccup'),
+    cp: 'Control panel request'|t('hiccup'),
+    action: 'Action request'|t('hiccup'),
+    console: 'Console command'|t('hiccup'),
+    queue: 'Queue job'|t('hiccup'),
+    log: 'Log message'|t('hiccup'),
+} %}
+
+{% set database = context ? [context.dbDriver ?? null, context.dbVersion ?? null]|filter|join(' ') : '' %}
+
+{% set rows = {
+    ('Craft'|t('hiccup')): context and context.craftVersion ? context.craftVersion ~ (context.craftEdition ? ' (' ~ context.craftEdition ~ ')') : null,
+    ('PHP'|t('hiccup')): context ? context.phpVersion : null,
+    ('Database'|t('hiccup')): database,
+    ('Environment'|t('hiccup')): environment,
+    ('Request'|t('hiccup')): context and context.requestType ? (requestTypeLabels[context.requestType] ?? context.requestType) : null,
+    ('Live preview'|t('hiccup')): context and context.isLivePreview ? 'Yes'|t('app') : null,
+    ('Browser'|t('hiccup')): context ? context.browser : null,
+    ('OS'|t('hiccup')): context ? context.os : null,
+}|filter(value => value is not null and value != '') %}
+
+{% set copyLines = [] %}
+{% if context %}
+    {% for label, value in rows %}
+        {% set copyLines = copyLines|merge([label ~ ': ' ~ value]) %}
+    {% endfor %}
+{% endif %}
+
+<div class="hc-env">
+    {% embed 'hiccup/_partials/disclosure-row' with {
+        id: 'hc-environment',
+        headingId: 'hc-environment-heading',
+        title: 'Environment'|t('hiccup'),
+        open: false,
+        count: null,
+        summary: summary ?? [],
+        copyText: copyLines|join("\n"),
+        copyLabel: 'Copy environment'|t('hiccup'),
+    } %}
+        {% block content %}
+            {% if rows is not empty %}
+                <dl class="hc-kv-rows">
+                    {% for label, value in rows %}
+                        <div class="data">
+                            <dt class="heading">{{ label }}</dt>
+                            <dd class="value">{{ value }}</dd>
+                        </div>
+                    {% endfor %}
+                </dl>
+            {% endif %}
+
+            {% if context %}
+                <p class="light hc-env-note">{{ (forOccurrence ?? false) ? 'As recorded with this occurrence.'|t('hiccup') : 'As recorded with the latest occurrence.'|t('hiccup') }}</p>
+            {% else %}
+                <p class="light hc-env-note">{{ (forOccurrence ?? false) ? 'No environment was recorded with this occurrence.'|t('hiccup') : 'No environment was recorded for this error yet. It is recorded with the next occurrence.'|t('hiccup') }}</p>
+            {% endif %}
+        {% endblock %}
+    {% endembed %}
+</div>

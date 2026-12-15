@@ -1,0 +1,9 @@
+{% macro wrap(address) %}
+    {%- set address = address ~ '' -%}
+    {%- set parts = address|split('@') -%}
+    {%- if parts|length < 2 -%}
+        {{ address }}
+    {%- else -%}
+        <span class="hc-email-part">{{ parts|slice(0, -1)|join('@') }}</span><wbr><span class="hc-email-part">{{ '@' ~ parts|last }}</span>
+    {%- endif -%}
+{%- endmacro %}

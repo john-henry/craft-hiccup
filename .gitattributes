@@ -2,6 +2,9 @@
 /.github/ export-ignore
 /.gitignore export-ignore
 /ecs.php export-ignore
+/eslint.config.js export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
 /phpstan*.neon export-ignore
 /phpstan*.neon.dist export-ignore
 /phpunit.xml export-ignore

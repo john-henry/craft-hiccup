@@ -1,6 +1,8 @@
 [![Stable Version](https://img.shields.io/packagist/v/johnhenry/craft-hiccup?label=stable&style=for-the-badge)](https://packagist.org/packages/johnhenry/craft-hiccup)
 [![Static Badge](https://img.shields.io/badge/plugin-store?style=for-the-badge&logo=craftcms&logoColor=white&logoSize=auto&label=Craft%20Plugin%20Store&labelColor=%23E5422B)](https://plugins.craftcms.com/hiccup?craft5)
 
+![Hiccup](https://johnhenry.ie/images/plugins/promos/hiccup/1.png)
+
 # Hiccup for Craft CMS
 
 Error monitoring for Craft CMS. Every site has its hiccups.

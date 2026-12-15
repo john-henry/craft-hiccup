@@ -794,11 +794,15 @@ class Inbox extends Component
             ->one();
 
         $now = CarbonImmutable::now('UTC');
-        $firstSeen = is_array($error) ? $this->_toDate((string)$error['firstSeen']) : null;
+        $firstSeen = null;
         $timeline = null;
 
-        if (is_array($error) && $firstSeen !== null && $firstSeen->greaterThanOrEqualTo($now->subHours(self::HOURLY_MAX_AGE_HOURS))) {
-            $timeline = $this->_hourlyTimeline($id, (int)$error['count'], $firstSeen, $now);
+        if (is_array($error)) {
+            $firstSeen = $this->_toDate((string)$error['firstSeen']);
+
+            if ($firstSeen->greaterThanOrEqualTo($now->subHours(self::HOURLY_MAX_AGE_HOURS))) {
+                $timeline = $this->_hourlyTimeline($id, (int)$error['count'], $firstSeen, $now);
+            }
         }
 
         $timeline ??= $this->_dailyTimeline($id, $firstSeen, $now);

@@ -101,7 +101,7 @@ Full documentation is at [johnhenry.ie/plugins/hiccup/docs](https://johnhenry.ie
 
 ## Requirements
 
-- Craft CMS 5.6 or later
+- Craft CMS 5.8 or later
 - PHP 8.2 or later
 - MySQL or PostgreSQL
 

@@ -782,7 +782,7 @@ class Alerts extends Component
                     ->from(ErrorRecord::tableName())
                     ->where([$pending => true])
                     ->andWhere(['>=', $alertedAt, Db::prepareDateForDb($cutoff)])
-                    ->min($alertedAt);
+                    ->min("[[$alertedAt]]");
 
                 if ($min !== null && ($earliest === null || (string)$min < $earliest)) {
                     $earliest = (string)$min;

@@ -9,6 +9,7 @@
 - Copy for AI now keeps web addresses in error messages, with any credentials in them masked
 
 ### Fixed
+- Alerts now go out for an error that happens partway through saving something, such as a page that runs out of memory while saving an entry
 - A queue job that runs out of memory or is killed partway now shows up under its own name, instead of every such job sharing one error
 - **Logged errors from all plugins** now picks up plugins that log under a class name, such as SEOmatic and Craft Commerce, so expect more errors if you have it on
 - Errors logged under a plugin's class name are now put down to that plugin instead of Site code

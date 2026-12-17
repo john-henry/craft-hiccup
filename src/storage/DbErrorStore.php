@@ -181,6 +181,19 @@ class DbErrorStore implements ErrorStore
     }
 
     /**
+     * Returns the connection errors are written through, which is outside any transaction the request has open.
+     *
+     * @return Connection
+     * @throws InvalidConfigException If the app's `db` component does not build a Craft connection.
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    public function getConnection(): Connection
+    {
+        return $this->_getDb();
+    }
+
+    /**
      * Deletes an error's stored occurrences beyond the newest few.
      *
      * The newest rows have the highest ids, so everything below the id of the

@@ -209,7 +209,7 @@ describe('Saving', function() {
 
         expect($logsLabel)->toBe('Logged errors from all plugins')
             ->and($xpath->query('//button[@id="captureAllPluginLogs"][contains(@class, "lightswitch")]')->length)->toBe(1)
-            ->and($html)->toContain('Records error-level log messages from every installed plugin, using each plugin’s handle as its log category.')
+            ->and($html)->toContain('Records error-level log messages from every installed plugin, whether it logs under its handle or a class name.')
             ->and($next->length)->toBe(1);
     });
 

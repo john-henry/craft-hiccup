@@ -15,6 +15,8 @@ use craft\i18n\Translation;
 use craft\queue\BaseJob;
 use craft\web\Application as WebApplication;
 use craft\web\ErrorHandler as WebErrorHandler;
+use Exception;
+use johnhenry\hiccup\errors\JobStoppedException;
 use johnhenry\hiccup\helpers\CsrfFailure;
 use johnhenry\hiccup\helpers\EnvironmentContext;
 use johnhenry\hiccup\helpers\ExceptionLogText;
@@ -27,16 +29,20 @@ use johnhenry\hiccupcore\CredentialNames;
 use johnhenry\hiccupcore\Fingerprinter;
 use johnhenry\hiccupcore\Redactor;
 use johnhenry\hiccupcore\Source;
+use ReflectionProperty;
+use Symfony\Component\Process\Exception\RuntimeException as ProcessException;
 use Throwable;
+use yii\base\ErrorHandler;
 use yii\base\Event;
 use yii\console\Exception as ConsoleException;
 use yii\console\UnknownCommandException;
 use yii\queue\ExecEvent;
 use yii\queue\Queue;
+use yii\queue\RetryableJobInterface;
 use yii\web\HttpException;
 
 /**
- * Captures errors from Craft 5's web and console error handlers and its queue.
+ * Captures errors from Craft 5's web and console error handlers and its queue, PHP fatal errors included.
  *
  * Listeners read the settings when an event fires, so a settings change
  * applies without a restart. Nothing here may throw: the listeners run inside
@@ -52,6 +58,11 @@ class Craft5Capture implements CaptureAdapter
     // =========================================================================
 
     /**
+     * @var int The extra memory allowed for recording a fatal error, in bytes.
+     */
+    private const FATAL_MEMORY_HEADROOM = 33554432;
+
+    /**
      * @var int The most console command arguments kept, after the route.
      */
     public const MAX_COMMAND_ARGUMENTS = 20;
@@ -65,6 +76,25 @@ class Craft5Capture implements CaptureAdapter
      * @var int The longest a queue job description may be, in characters.
      */
     public const MAX_JOB_DESCRIPTION_LENGTH = 200;
+
+    /**
+     * @var string The cache key prefix for a job whose fatal error was dealt with in the process that ran it.
+     */
+    private const DEAD_JOB_CACHE_PREFIX = 'hiccup:dead-job:';
+
+    /**
+     * @var int How long a dead job is remembered, in seconds.
+     */
+    private const DEAD_JOB_CACHE_DURATION = 300;
+
+    // =========================================================================
+    // Private Properties
+    // =========================================================================
+
+    /**
+     * @var ExecEvent|null The queue job running in this process, if any.
+     */
+    private ?ExecEvent $_runningJob = null;
 
     // =========================================================================
     // Public Methods
@@ -85,6 +115,7 @@ class Craft5Capture implements CaptureAdapter
                 WebErrorHandler::EVENT_BEFORE_HANDLE_EXCEPTION,
                 [$this, 'handleWebException'],
             );
+            Event::on(WebErrorHandler::class, WebErrorHandler::EVENT_SHUTDOWN, [$this, 'handleFatalError']);
         }
 
         if (Craft::$app instanceof ConsoleApplication) {
@@ -93,8 +124,15 @@ class Craft5Capture implements CaptureAdapter
                 ConsoleErrorHandler::EVENT_BEFORE_HANDLE_EXCEPTION,
                 [$this, 'handleConsoleException'],
             );
+            Event::on(ConsoleErrorHandler::class, ConsoleErrorHandler::EVENT_SHUTDOWN, [$this, 'handleFatalError']);
         }
 
+        Event::on(Queue::class, Queue::EVENT_BEFORE_EXEC, function(ExecEvent $event): void {
+            $this->_runningJob = $event;
+        });
+        Event::on(Queue::class, Queue::EVENT_AFTER_EXEC, function(): void {
+            $this->_runningJob = null;
+        });
         Event::on(Queue::class, Queue::EVENT_AFTER_ERROR, [$this, 'handleQueueError']);
     }
 
@@ -250,7 +288,60 @@ class Craft5Capture implements CaptureAdapter
     }
 
     /**
+     * Records a PHP fatal error, such as running out of memory or time, as the process shuts down.
+     *
+     * PHP throws nothing for these, so the error handlers' exception events
+     * never fire. The shutdown event fires only after a fatal error, once the
+     * error page has been sent. A fatal error inside a queue job is recorded
+     * as that job's, however the queue is being run.
+     *
+     * @param Event $event The event, sent by the error handler.
+     * @return void
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    public function handleFatalError(Event $event): void
+    {
+        try {
+            $e = $event->sender instanceof ErrorHandler ? $event->sender->exception : null;
+
+            if (!$e instanceof Throwable || Hiccup::getInstance()->getRecorder()->hasCaptured($e)) {
+                return;
+            }
+
+            // What the request had allocated is still held here, so the old limit can leave no room to store anything.
+            if ((int)ini_get('memory_limit') !== -1) {
+                ini_set('memory_limit', (string)(memory_get_usage(true) + self::FATAL_MEMORY_HEADROOM));
+            }
+
+            $this->_locateFatalError($e);
+
+            if ($this->_runningJob !== null) {
+                $this->_handleFatalJob($this->_runningJob, $e);
+
+                return;
+            }
+
+            $exceptionEvent = new ExceptionEvent(['exception' => $e]);
+
+            if (Craft::$app instanceof ConsoleApplication) {
+                $this->handleConsoleException($exceptionEvent);
+
+                return;
+            }
+
+            $this->handleWebException($exceptionEvent);
+        } catch (Throwable $captureError) {
+            $this->_warn('Could not capture a fatal error', $captureError);
+        }
+    }
+
+    /**
      * Records a queue job's exception once the job will not be retried.
+     *
+     * A job run in a process of its own that died there reaches the queue as a
+     * process failure, with no job running in this process. It is left out when
+     * the process that ran the job dealt with the fatal error itself.
      *
      * @param ExecEvent $event The event.
      * @return void
@@ -259,6 +350,9 @@ class Craft5Capture implements CaptureAdapter
      */
     public function handleQueueError(ExecEvent $event): void
     {
+        $diedElsewhere = $this->_runningJob === null && $event->error instanceof ProcessException;
+        $this->_runningJob = null;
+
         try {
             $settings = $this->_settings();
 
@@ -270,6 +364,22 @@ class Craft5Capture implements CaptureAdapter
 
             if (!$e instanceof Throwable || !$this->_shouldRecord($e, null, false)) {
                 return;
+            }
+
+            if ($diedElsewhere) {
+                $cache = Craft::$app->getCache();
+                $key = $this->_deadJobKey($event);
+
+                if ($cache->exists($key)) {
+                    $cache->delete($key);
+
+                    return;
+                }
+
+                if ($event->job !== null) {
+                    $e = JobStoppedException::forJob($event->job, $e);
+                    $this->_locateFatalError($e, true);
+                }
             }
 
             $job = $this->_jobContext($event);
@@ -313,6 +423,46 @@ class Craft5Capture implements CaptureAdapter
     private function _fingerprinter(): Fingerprinter
     {
         return new Fingerprinter((string)Craft::getAlias('@root'));
+    }
+
+    /**
+     * Records a fatal error as the failure of the job it happened in, unless the job will be retried.
+     *
+     * The queue never gets to report this failure in the process that died.
+     * When a parent process is waiting, it reports one of its own next, so the
+     * job is marked as dealt with whether or not it was recorded here.
+     *
+     * @param ExecEvent $event The job's event, from before it ran.
+     * @param Throwable $e The fatal error.
+     * @return void
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _handleFatalJob(ExecEvent $event, Throwable $e): void
+    {
+        $event->error = $e;
+        $event->retry = $event->job instanceof RetryableJobInterface
+            ? $event->job->canRetry($event->attempt, $e)
+            : $event->attempt < $event->sender->attempts;
+
+        $this->handleQueueError($event);
+
+        if (!$event->retry) {
+            Craft::$app->getCache()->set($this->_deadJobKey($event), true, self::DEAD_JOB_CACHE_DURATION);
+        }
+    }
+
+    /**
+     * Returns the cache key marking one attempt at a job as dealt with.
+     *
+     * @param ExecEvent $event The job's event.
+     * @return string
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _deadJobKey(ExecEvent $event): string
+    {
+        return self::DEAD_JOB_CACHE_PREFIX . $event->id . ':' . $event->attempt;
     }
 
     /**
@@ -473,6 +623,30 @@ class Craft5Capture implements CaptureAdapter
         $policy = new CapturePolicy($this->_fingerprinter());
 
         return $policy->shouldRecord($e, $statusCode, $userLoggedIn, $this->_settings()->toPolicyConfig(), $isCsrfFailure);
+    }
+
+    /**
+     * Gives a fatal error a trace of one frame, the file and line PHP stopped at.
+     *
+     * The error handler builds the exception at shutdown, so its own trace
+     * holds only the handler's call, with no file to show or to find a plugin
+     * by. A trace that names a file, as Xdebug supplies, is kept unless `$replace` is on.
+     *
+     * @param Throwable $e The fatal error.
+     * @param bool $replace Whether to replace a trace that names a file.
+     * @return void
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _locateFatalError(Throwable $e, bool $replace = false): void
+    {
+        if (!$e instanceof Exception || (!$replace && array_filter(array_column($e->getTrace(), 'file')) !== [])) {
+            return;
+        }
+
+        (new ReflectionProperty(Exception::class, 'trace'))->setValue($e, [
+            ['file' => $e->getFile(), 'line' => $e->getLine(), 'function' => ''],
+        ]);
     }
 
     /**

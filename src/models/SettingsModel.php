@@ -133,7 +133,7 @@ class SettingsModel extends Model
     public array $captureLogCategories = [];
 
     /**
-     * @var bool Whether error logs are recorded from every installed plugin, under each plugin's handle as its category, as well as the listed categories.
+     * @var bool Whether error logs are recorded from every installed plugin, under its handle or a class in its namespace, as well as the listed categories.
      */
     public bool $captureAllPluginLogs = false;
 

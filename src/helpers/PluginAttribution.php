@@ -150,16 +150,34 @@ class PluginAttribution
     }
 
     /**
-     * Returns the plugin handle a log category names, if it is an installed plugin.
+     * Returns the handle of the plugin a log category belongs to, if it is an installed plugin.
+     *
+     * A category is a plugin's handle, or the name of a class or method in its
+     * namespace, as `__METHOD__` gives. The longest namespace wins, so
+     * `craft\commerce\stripe\…` is not put down to Commerce.
      *
      * @param string $category The log category.
-     * @return string|null The handle, or null when no installed plugin has it.
+     * @return string|null The handle, or null when it belongs to no installed plugin.
      * @author John Henry Donovan <info@johnhenry.ie>
      * @since 1.0.0
      */
     public static function forLogCategory(string $category): ?string
     {
-        return in_array($category, self::pluginHandles(), true) ? $category : null;
+        if (in_array($category, self::pluginHandles(), true)) {
+            return $category;
+        }
+
+        $owner = null;
+        $length = 0;
+
+        foreach (self::pluginNamespaces() as $handle => $namespace) {
+            if (strlen($namespace) > $length && str_starts_with($category, $namespace)) {
+                $owner = (string)$handle;
+                $length = strlen($namespace);
+            }
+        }
+
+        return $owner;
     }
 
     /**
@@ -173,6 +191,38 @@ class PluginAttribution
     {
         try {
             return array_map('strval', array_keys(self::_pluginBases()));
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Returns the namespace of every enabled plugin's main class, by handle, including any still being loaded.
+     *
+     * Each one ends in a backslash. A plugin whose class has no namespace is left out.
+     *
+     * @return array<string, string>
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    public static function pluginNamespaces(): array
+    {
+        try {
+            $plugins = Craft::$app->getPlugins();
+            $loaded = $plugins->getAllPlugins();
+            $info = $plugins->getComposerPluginInfo() ?? [];
+            $namespaces = [];
+
+            foreach (self::pluginHandles() as $handle) {
+                $class = isset($loaded[$handle]) ? $loaded[$handle]::class : ($info[$handle]['class'] ?? null);
+                $end = is_string($class) ? strrpos($class, '\\') : false;
+
+                if ($end !== false) {
+                    $namespaces[$handle] = substr($class, 0, $end + 1);
+                }
+            }
+
+            return $namespaces;
         } catch (Throwable) {
             return [];
         }

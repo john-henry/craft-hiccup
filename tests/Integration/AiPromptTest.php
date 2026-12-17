@@ -124,12 +124,12 @@ it('builds an AI prompt with code but no user details', function() {
     $this->grants[$viewer->id] = [...$this->grants[$viewer->id], ErrorsController::PERMISSION_VIEW_USERS];
 
     // A prompt for nobody masks personal information before addresses are blanked; one for a viewer who may see it is blanked only.
-    expect(Hiccup::getInstance()->getAiPrompt()->build($id, null, $viewer)['text'])->toContain('User [email] not found at [url]');
+    expect(Hiccup::getInstance()->getAiPrompt()->build($id, null, $viewer)['text'])->toContain('User [email] not found at https://shop.example.org/reset?token=%5Bmasked%5D');
 
     expect($text)->toContain('App\\Members\\MemberNotFoundException')
         ->and($text)->toContain('AiPromptTest.php:' . $line)
         ->and($text)->toContain('aipromptcodemarker')
-        ->and($text)->toContain('User [email masked] not found at [url]')
+        ->and($text)->toContain('User [email masked] not found at https://shop.example.org/reset?token=%5Bmasked%5D')
         ->and($text)->not->toContain('token=abc123')
         ->and($text)->toContain(Craft::$app->getVersion())
         ->and($text)->toContain(PHP_VERSION)
@@ -142,7 +142,7 @@ it('builds an AI prompt with code but no user details', function() {
         ->and($text)->not->toContain('jane@example.com')
         ->and($text)->not->toContain($user->email)
         ->and($text)->not->toContain($user->username)
-        ->and($text)->not->toContain('shop.example.org')
+        ->and(substr_count($text, 'shop.example.org'))->toBe(2)
         ->and($text)->not->toContain('/account/orders')
         ->and($text)->not->toContain('vendor/acme/lib')
         ->and($text)->not->toContain('licenseKey');
@@ -436,6 +436,21 @@ it('gives the occurrences by visitor type in the Impact section, leaving out a t
         ->and($text)->not->toContain('Likely human');
 });
 
+it('keeps the address a logged message is about, and blanks it for MCP', function() {
+    ['id' => $id] = aiPromptTestError(1);
+    Db::update(ErrorRecord::tableName(), [
+        'class' => 'Log category cache-igniter',
+        'message' => 'Stopped retrying URL `https://example.org/blog/a-long-post-title?page=2` after reaching the attempt limit.',
+    ], ['id' => $id]);
+
+    $service = Hiccup::getInstance()->getAiPrompt();
+    $line = 'Stopped retrying URL `https://example.org/blog/a-long-post-title?page=2` after reaching the attempt limit.';
+
+    expect(substr_count($service->build($id, null, null)['text'], $line))->toBe(2)
+        ->and($service->forMcp($id, null, null)['text'])->toContain('Stopped retrying URL `[url]` after')
+        ->and($service->forMcp($id, null, null)['text'])->not->toContain('a-long-post-title');
+});
+
 it('includes the cause chain', function() {
     ['id' => $id] = aiPromptTestError(1);
     Db::update(ErrorRecord::tableName(), ['lastChain' => Json::encode([
@@ -447,8 +462,7 @@ it('includes the cause chain', function() {
 
     expect($prompt['included'])->toContain('cause chain')
         ->and($prompt['text'])->toContain('## Caused by')
-        ->and($prompt['text'])->toContain('`GuzzleHttp\\Exception\\ConnectException`: cURL error 7 for [url] (`vendor/guzzle/Client.php:12`)')
-        ->and($prompt['text'])->not->toContain('api.example.org')
+        ->and($prompt['text'])->toContain('`GuzzleHttp\\Exception\\ConnectException`: cURL error 7 for https://api.example.org/x (`vendor/guzzle/Client.php:12`)')
         ->and($prompt['text'])->not->toContain("\nInjected");
 });
 

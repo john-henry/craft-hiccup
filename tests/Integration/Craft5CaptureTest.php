@@ -10,13 +10,19 @@ use craft\events\ExceptionEvent;
 use craft\queue\Queue;
 use craft\web\ErrorHandler as WebErrorHandler;
 use johnhenry\hiccup\capture\Craft5Capture;
+use johnhenry\hiccup\errors\JobStoppedException;
 use johnhenry\hiccup\Hiccup;
+use johnhenry\hiccup\jobs\PurgeErrors;
+use johnhenry\hiccup\jobs\SendAlerts;
 use johnhenry\hiccup\helpers\CraftVersion;
 use johnhenry\hiccup\records\ErrorRecord;
 use johnhenry\hiccup\records\ErrorTagRecord;
 use johnhenry\hiccup\records\ErrorUserRecord;
 use johnhenry\hiccupcore\Fingerprinter;
 use johnhenry\hiccupcore\Source;
+use Symfony\Component\Process\Exception\ProcessFailedException;
+use Symfony\Component\Process\Process;
+use yii\base\ErrorException;
 use yii\base\Event;
 use yii\caching\ArrayCache;
 use yii\log\Logger;
@@ -103,6 +109,100 @@ it('records a 500 with its URL as a web error', function() {
 
     expect(craft5CaptureCount())->toBe(1)
         ->and($row['source'])->toBe(Source::WEB);
+});
+
+it('records a fatal error once at shutdown, at the file PHP stopped in', function() {
+    $file = Craft::getAlias('@root') . '/plugins/craft-link-audit/src/LinkAudit.php';
+    $e = new ErrorException('Maximum execution time of 30 seconds exceeded', E_ERROR, E_ERROR, $file, 12);
+    // The trace as PHP leaves it at shutdown: the handler's own call, with no file.
+    (new ReflectionProperty(Exception::class, 'trace'))->setValue($e, [['class' => yii\base\ErrorHandler::class, 'function' => 'handleFatalError']]);
+
+    $handler = new WebErrorHandler();
+    $handler->exception = $e;
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+
+    $row = (new Query())->from(ErrorRecord::tableName())->one();
+    $plugin = (new Query())->select('tagValue')->from(ErrorTagRecord::tableName())->where(['tagKey' => 'plugin'])->column();
+
+    expect(craft5CaptureCount())->toBe(1)
+        ->and((int)$row['count'])->toBe(1)
+        ->and($row['source'])->toBe(Source::WEB)
+        ->and($row['message'])->toContain('Maximum execution time')
+        ->and($row['lastFrames'])->toContain('LinkAudit.php')
+        ->and($plugin)->toBe(['link-audit']);
+});
+
+it('records nothing at shutdown without a fatal error, or for one while capture is disabled', function() {
+    $handler = new WebErrorHandler();
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+
+    Hiccup::getInstance()->getSettings()->enabled = false;
+    $handler->exception = new ErrorException('Allowed memory size exhausted', E_ERROR, E_ERROR, __FILE__, __LINE__);
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+
+    expect(craft5CaptureCount())->toBe(0);
+});
+
+/**
+ * Returns the exception the queue reports when a job's own process ends without finishing.
+ *
+ * @return ProcessFailedException
+ */
+function craft5CaptureDeadProcess(): ProcessFailedException
+{
+    $process = new Process([PHP_BINARY, '-r', 'exit(7);']);
+    $process->run();
+
+    return new ProcessFailedException($process);
+}
+
+it('records a fatal error in a job as that job, and skips the process failure the queue reports next', function() {
+    $job = ['sender' => Craft::$app->getQueue(), 'id' => '41', 'job' => new SendAlerts(), 'attempt' => 1];
+    Event::trigger(Queue::class, Queue::EVENT_BEFORE_EXEC, new ExecEvent($job));
+
+    $handler = new WebErrorHandler();
+    $handler->exception = new ErrorException('Allowed memory size exhausted', E_ERROR, E_ERROR, __FILE__, __LINE__);
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+
+    Event::trigger(Queue::class, Queue::EVENT_AFTER_ERROR, new ExecEvent($job + ['error' => craft5CaptureDeadProcess()]));
+
+    $row = (new Query())->from(ErrorRecord::tableName())->one();
+
+    expect(craft5CaptureCount())->toBe(1)
+        ->and((int)$row['count'])->toBe(1)
+        ->and($row['source'])->toBe(Source::QUEUE)
+        ->and($row['message'])->toContain('Allowed memory size')
+        ->and($row['lastContext'])->toContain('SendAlerts');
+});
+
+it('records a fatal error after a job has finished as a request error', function() {
+    Event::trigger(Queue::class, Queue::EVENT_BEFORE_EXEC, new ExecEvent(['id' => '42', 'job' => new SendAlerts()]));
+    Event::trigger(Queue::class, Queue::EVENT_AFTER_EXEC, new ExecEvent(['id' => '42', 'job' => new SendAlerts()]));
+
+    $handler = new WebErrorHandler();
+    $handler->exception = new ErrorException('Allowed memory size exhausted', E_ERROR, E_ERROR, __FILE__, __LINE__);
+    Event::trigger($handler, WebErrorHandler::EVENT_SHUTDOWN);
+
+    expect((new Query())->select('source')->from(ErrorRecord::tableName())->column())->toBe([Source::WEB]);
+});
+
+it('groups jobs killed without a word by job, each put down to its plugin', function() {
+    foreach ([new SendAlerts(), new PurgeErrors(), new SendAlerts()] as $i => $job) {
+        Event::trigger(Queue::class, Queue::EVENT_AFTER_ERROR, new ExecEvent([
+            'id' => (string)(50 + $i),
+            'job' => $job,
+            'attempt' => 1,
+            'error' => craft5CaptureDeadProcess(),
+        ]));
+    }
+
+    $rows = (new Query())->from(ErrorRecord::tableName())->orderBy('id')->all();
+
+    expect(array_column($rows, 'class'))->toBe([JobStoppedException::class, JobStoppedException::class])
+        ->and(array_map('intval', array_column($rows, 'count')))->toBe([2, 1])
+        ->and($rows[0]['file'])->toEndWith('SendAlerts.php')
+        ->and($rows[0]['message'])->toContain('exit code 7');
 });
 
 it('records a 403 for a signed-in user with a user row', function() {

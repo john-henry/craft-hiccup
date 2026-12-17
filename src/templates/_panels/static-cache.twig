@@ -1,11 +1,13 @@
 <div class="hc-static-cache">
-    <p>{{ 'A visitor submitted a form with a token Craft did not accept. When real visitors hit this, the usual cause is a form on a page served from a static cache, so the token in it is stale. The visitor is shown an error and the enquiry is lost.'|t('hiccup') }}</p>
+    <p>{{ 'A form was posted with a token Craft did not accept. Spam bots that post straight to a form cause this too, and those need no fix. Check the request details to see which it was. If real visitors are hitting it, the usual cause is a page served from a static cache, with an old token in it.'|t('hiccup') }}</p>
 
     {% if blitzOff %}
         <p class="light">{{ 'Blitz is installed but its caching is turned off, so it is not the cause here.'|t('hiccup') }}</p>
     {% endif %}
 
-    {% if blitz %}
+    {% if formieRefreshes %}
+        <p>{{ 'These posts went to Formie, which is set to fetch a fresh token when a cached page loads. So a cached page is unlikely to be the cause here, unless JavaScript did not run.'|t('hiccup') }}</p>
+    {% elseif blitz %}
         <p>{{ 'Blitz is enabled on this site. Output the token with {blitz} instead of {craft}, so each visitor gets a fresh one.'|t('hiccup', {
             blitz: '<code>craft.blitz.csrfInput()</code>',
             craft: '<code>csrfInput()</code>',
@@ -23,5 +25,7 @@
         {% endif %}
     {% endif %}
 
-    <p>{{ 'If an edge or CDN cache sits in front of the site (Servd, Craft Cloud, Cloudflare), exclude the form pages from that cache, or load the token with JavaScript after the page loads.'|t('hiccup') }}</p>
+    {% if not formieRefreshes %}
+        <p>{{ 'If an edge or CDN cache sits in front of the site (Servd, Craft Cloud, Cloudflare), exclude the form pages from that cache, or load the token with JavaScript after the page loads.'|t('hiccup') }}</p>
+    {% endif %}
 </div>

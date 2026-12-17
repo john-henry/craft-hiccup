@@ -391,6 +391,45 @@ describe('The static cache panel', function() {
             ->and($panels[0]['html'])->toContain('craft.blitz.csrfInput()');
     });
 
+    it('says spam bots cause it too, and does not claim an enquiry was lost', function() {
+        $html = csrfTestPanels(csrfTestRow(), new StaticCachePanel(blitzEnabled: false))[0]['html'];
+
+        expect($html)->toContain('Spam bots')
+            ->and($html)->not->toContain('enquiry is lost');
+    });
+
+    it('does not blame the cache when Formie fetches its own fresh token', function() {
+        $id = csrfTestRow();
+        csrfTestTag($id, 'action', 'formie/submissions/submit');
+        csrfTestTag($id, 'form-page', '/contact');
+
+        $panel = new StaticCachePanel(blitzEnabled: true, cachedLookup: fn(array $paths) => $paths, formieRefreshes: true);
+        $html = csrfTestPanels($id, $panel)[0]['html'];
+
+        expect($html)->toContain('went to Formie')
+            ->and($html)->not->toContain('craft.blitz.csrfInput()')
+            ->and($html)->not->toContain('in the Blitz cache right now')
+            ->and($html)->not->toContain('exclude the form pages');
+    });
+
+    it('keeps the Blitz fix when Formie does not refresh, or another form failed too', function(bool $refreshes, array $actions) {
+        $id = csrfTestRow();
+
+        foreach ($actions as $action) {
+            csrfTestTag($id, 'action', $action);
+        }
+
+        $panel = new StaticCachePanel(blitzEnabled: true, cachedLookup: fn() => [], formieRefreshes: $refreshes);
+        $html = csrfTestPanels($id, $panel)[0]['html'];
+
+        expect($html)->toContain('craft.blitz.csrfInput()')
+            ->and($html)->not->toContain('went to Formie');
+    })->with([
+        'Formie does not refresh' => [false, ['formie/submissions/submit']],
+        'another form failed too' => [true, ['formie/submissions/submit', 'contact-form/send']],
+        'no action recorded' => [true, []],
+    ]);
+
     it('lists the form pages Blitz has cached right now', function() {
         $id = csrfTestRow();
         csrfTestTag($id, 'form-page', '/contact');

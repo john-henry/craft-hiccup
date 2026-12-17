@@ -83,8 +83,8 @@ to manage that yourself:
   personal.
 - **Remaining data found for you.** If anything is left behind for a deleted user, say because
   Hiccup was off at the time, the Hiccup Personal Data utility lists it with one button to erase it.
-- **Search by email address.** Put in an address and it finds every place Hiccup stored it, signed
-  in or not, shows you what it found and erases it when you confirm.
+- **Search by email address.** Put in an address and it searches the diagnostic data Hiccup still
+  holds, signed in or not, and shows you the matches to review before you erase anything.
 - **Erase someone's history and keep their account.** For a customer whose account has to stay,
   you can erase what Hiccup holds on them without touching the Craft account.
 

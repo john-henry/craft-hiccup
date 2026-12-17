@@ -43,6 +43,11 @@ class StaticCachePanel
      */
     public const TAG_FORM_PAGE = 'form-page';
 
+    /**
+     * @var string The tag key the form's action route is stored under.
+     */
+    public const TAG_ACTION = 'action';
+
     // =========================================================================
     // Private Properties
     // =========================================================================
@@ -62,6 +67,11 @@ class StaticCachePanel
      */
     private ?bool $_blitzCachingOff;
 
+    /**
+     * @var bool|null Whether Formie fetches a fresh token when a page loads, or null to ask Formie.
+     */
+    private ?bool $_formieRefreshes;
+
     // =========================================================================
     // Public Methods
     // =========================================================================
@@ -70,14 +80,20 @@ class StaticCachePanel
      * @param bool|null $blitzEnabled Whether Blitz is installed, enabled and caching, or null to ask Craft.
      * @param Closure|null $cachedLookup Returns the form page paths that are cached, given all of them and the handles of the sites the error happened on; null to ask Blitz.
      * @param bool|null $blitzCachingOff Whether Blitz is installed with its caching turned off, or null to ask Craft.
+     * @param bool|null $formieRefreshes Whether Formie fetches a fresh token when a page loads, or null to ask Formie.
      * @author John Henry Donovan <info@johnhenry.ie>
      * @since 1.0.0
      */
-    public function __construct(?bool $blitzEnabled = null, ?Closure $cachedLookup = null, ?bool $blitzCachingOff = null)
-    {
+    public function __construct(
+        ?bool $blitzEnabled = null,
+        ?Closure $cachedLookup = null,
+        ?bool $blitzCachingOff = null,
+        ?bool $formieRefreshes = null,
+    ) {
         $this->_blitzEnabled = $blitzEnabled;
         $this->_cachedLookup = $cachedLookup;
         $this->_blitzCachingOff = $blitzCachingOff;
+        $this->_formieRefreshes = $formieRefreshes;
     }
 
     /**
@@ -127,6 +143,7 @@ class StaticCachePanel
                         'blitzOff' => !$blitz && $this->_isBlitzCachingOff(),
                         'pages' => $pages,
                         'cached' => $cached,
+                        'formieRefreshes' => $this->_isFormieRefreshing($this->_tagValues($errorId, self::TAG_ACTION)),
                     ],
                     View::TEMPLATE_MODE_CP,
                 ),
@@ -202,6 +219,37 @@ class StaticCachePanel
     {
         return class_exists(Blitz::class)
             && Craft::$app->getPlugins()->isPluginEnabled('blitz');
+    }
+
+    /**
+     * Returns whether every form posted to Formie, and Formie fetches a fresh token when a page loads.
+     *
+     * Formie versions without `hasStaticCache()` need the token refreshed by hand, so they count as not refreshing.
+     *
+     * @param string[] $actions The action routes the forms posted to.
+     * @return bool
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _isFormieRefreshing(array $actions): bool
+    {
+        if ($actions === []) {
+            return false;
+        }
+
+        foreach ($actions as $action) {
+            if (!str_starts_with($action, 'formie/')) {
+                return false;
+            }
+        }
+
+        if ($this->_formieRefreshes !== null) {
+            return $this->_formieRefreshes;
+        }
+
+        $settings = Craft::$app->getPlugins()->getPlugin('formie')?->getSettings();
+
+        return $settings !== null && method_exists($settings, 'hasStaticCache') && $settings->hasStaticCache();
     }
 
     /**

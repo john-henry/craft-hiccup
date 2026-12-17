@@ -20,7 +20,7 @@ use yii\log\Logger;
 use yii\log\Target;
 
 /**
- * Records error-level log messages from the categories the settings list, and from every enabled plugin's handle when `captureAllPluginLogs` is on.
+ * Records error-level log messages from the categories the settings list, and from every enabled plugin when `captureAllPluginLogs` is on.
  *
  * A message holding an exception the capture adapter already recorded in this
  * request is skipped, because Craft logs the exceptions it handles. The
@@ -135,6 +135,11 @@ class HiccupLogTarget extends Target
                 }
 
                 if ($text instanceof Throwable) {
+                    // Craft logs the exceptions it handles under their own class, failed attempts of a job it will retry included.
+                    if ($category === $text::class && !$this->_isListed($category, $settings)) {
+                        continue;
+                    }
+
                     if ($recorder->hasCaptured($text) || !$this->_shouldRecord($text, $user !== null, $settings)) {
                         continue;
                     }
@@ -165,9 +170,9 @@ class HiccupLogTarget extends Target
      * Returns the categories to record, from the current settings.
      *
      * That is the listed categories and, while `captureAllPluginLogs` is on,
-     * the handle of every enabled plugin, one still loading included, with
-     * duplicates removed. The
-     * plugin's own handle is left out; [[$except]] and [[export()]] skip it too.
+     * the handle and the namespace of every enabled plugin, one still loading
+     * included, with duplicates removed. The plugin's own are left out;
+     * [[$except]] and [[export()]] skip its handle too.
      * When the plugin list can't be read, the listed categories still apply.
      *
      * @return string[]
@@ -185,13 +190,40 @@ class HiccupLogTarget extends Target
         }
 
         if ($settings->captureAllPluginLogs) {
-            $categories = [...PluginAttribution::pluginHandles(), ...$categories];
+            $namespaces = PluginAttribution::pluginNamespaces();
+            unset($namespaces[self::OWN_CATEGORY]);
+
+            $categories = [
+                ...PluginAttribution::pluginHandles(),
+                ...array_map(fn(string $namespace) => $namespace . '*', array_values($namespaces)),
+                ...$categories,
+            ];
         }
 
         return array_values(array_unique(array_filter(
             $categories,
             fn(string $category) => $category !== '' && $category !== self::OWN_CATEGORY,
         )));
+    }
+
+    /**
+     * Returns whether a category matches one the settings list by name or prefix.
+     *
+     * @param string $category The log category.
+     * @param SettingsModel $settings The plugin settings.
+     * @return bool
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _isListed(string $category, SettingsModel $settings): bool
+    {
+        foreach ($settings->captureLogCategories as $listed) {
+            if ($category === $listed || (str_ends_with($listed, '*') && str_starts_with($category, rtrim($listed, '*')))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

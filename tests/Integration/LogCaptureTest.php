@@ -194,7 +194,7 @@ it('tags a logged error with the plugin its category names', function() {
 });
 
 describe('Logged errors from all plugins', function() {
-    it('records an error logged under an installed plugin’s handle with no category listed, and not one under a class name', function() {
+    it('records an error logged under an installed plugin’s handle with no category listed, and not one under a class that is no plugin’s', function() {
         $settings = Hiccup::getInstance()->getSettings();
         $settings->captureLogCategories = [];
         $settings->captureAllPluginLogs = true;
@@ -205,6 +205,47 @@ describe('Logged errors from all plugins', function() {
         Craft::getLogger()->flush(true);
 
         expect(array_column(logCaptureRows(), 'class'))->toBe(['log:link-audit']);
+    });
+
+    it('records an error logged under a class in a plugin’s namespace, and names the plugin', function() {
+        $settings = Hiccup::getInstance()->getSettings();
+        $settings->captureLogCategories = [];
+        $settings->captureAllPluginLogs = true;
+
+        Craft::error('Could not reach a page', 'johnhenry\linkaudit\services\Checker::check');
+        Craft::error('Own failure', 'johnhenry\hiccup\services\Recorder::capture');
+        Craft::error('Lookalike failure', 'johnhenry\linkauditor\services\Checker::check');
+        Craft::getLogger()->flush(true);
+
+        $tags = (new Query())->select('tagValue')->from(\johnhenry\hiccup\records\ErrorTagRecord::tableName())
+            ->where(['tagKey' => 'plugin'])->column();
+
+        expect(array_column(logCaptureRows(), 'class'))->toBe(['log:johnhenry\linkaudit\services\Checker::check'])
+            ->and($tags)->toBe(['link-audit']);
+    });
+
+    it('skips an exception Craft logs under its own class, unless that class is listed', function() {
+        $settings = Hiccup::getInstance()->getSettings();
+        $settings->captureLogCategories = [];
+        $settings->captureAllPluginLogs = true;
+        $e = new \craft\commerce\errors\CurrencyException('Attempt failed');
+
+        // A queue job's failed attempt reaches the log this way while Craft can still retry it.
+        Craft::error($e, $e::class);
+        Craft::getLogger()->flush(true);
+        $skipped = logCaptureRows();
+
+        Craft::error($e, 'craft\commerce\services\Payments::processPayment');
+        Craft::getLogger()->flush(true);
+        $logged = array_column(logCaptureRows(), 'class');
+
+        $settings->captureLogCategories = ['craft\commerce\errors\*'];
+        Craft::error($e, $e::class);
+        Craft::getLogger()->flush(true);
+
+        expect($skipped)->toBe([])
+            ->and($logged)->toBe(['log:craft\commerce\services\Payments::processPayment'])
+            ->and(array_column(logCaptureRows(), 'class'))->toContain('log:craft\commerce\errors\CurrencyException');
     });
 
     it('never records its own category, though Hiccup is an installed plugin too', function() {

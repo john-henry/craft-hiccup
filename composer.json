@@ -2,7 +2,7 @@
   "name": "johnhenry/craft-hiccup",
   "description": "Self-hosted error monitoring for Craft CMS. Know what broke, who it affected and where to fix it.",
   "type": "craft-plugin",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "keywords": [
     "error tracking",
     "error monitoring",
@@ -29,8 +29,9 @@
   ],
   "homepage": "https://johnhenry.ie/plugins/hiccup/",
   "require": {
-    "craftcms/cms": "^5.6",
+    "craftcms/cms": "^5.8",
     "johnhenry/hiccup-core": "^1.0",
+    "nesbot/carbon": "^2.72 || ^3.0",
     "php": "^8.2"
   },
   "require-dev": {

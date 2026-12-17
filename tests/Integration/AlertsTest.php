@@ -422,6 +422,32 @@ it('queues an alert job for a new error, once per request', function() {
         ->and($afterSecond)->toBe($afterFirst);
 });
 
+it('queues the alert job outside the transaction the request has open, so a rollback keeps it', function() {
+    // The test itself runs in a transaction on the app's connection, as a failing save would.
+    $db = Craft::$app->getDb();
+    expect($db->getTransaction())->not->toBeNull();
+
+    $other = Craft::createObject(App::dbConfig());
+    $transaction = $other->beginTransaction();
+    $store = Hiccup::getInstance()->getRecorder()->getStore();
+    $store->db = $other;
+    $count = fn($connection) => (int)(new Query())->from(Table::QUEUE)->where(['like', 'job', 'SendAlerts'])->count('*', $connection);
+    $before = [$count($db), $count($other)];
+
+    try {
+        Hiccup::getInstance()->getRecorder()->capture(new RuntimeException('Mid-save one'), Source::WEB);
+        Hiccup::getInstance()->getRecorder()->capture(new LogicException('Mid-save two'), Source::WEB);
+
+        expect($count($other))->toBe($before[1] + 1)
+            ->and($count($db))->toBe($before[0])
+            ->and(Craft::$app->getQueue()->db)->toBe($db);
+    } finally {
+        $store->db = null;
+        $transaction->rollBack();
+        $other->close();
+    }
+});
+
 it('queues another alert job once the last one has been picked up, across jobs in one process', function() {
     $recorder = Hiccup::getInstance()->getRecorder();
     $recorder->getStore()->db = Craft::$app->getDb();

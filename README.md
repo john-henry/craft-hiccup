@@ -35,12 +35,13 @@ matched against your installed plugins and modules, and you can see at a glance 
 ## What it records
 
 - Uncaught exceptions on web requests that end in a server error
+- PHP fatal errors, such as a page running out of memory or time
 - 403s for signed-in users, who should be able to get in and can't
 - Errors from console commands, and queue jobs that have failed for good
 - Form submissions turned away by the CSRF check, usually a stale token on a statically cached page,
   if you turn it on
-- Error-level log messages from the log categories you name, for plugins that catch their own errors
-  and only log them
+- Errors that plugins catch and only write to the log, from every plugin or the log categories you
+  name, if you turn it on
 - Exceptions other plugins and modules report themselves
 
 404s, anonymous 403s, other 4xx errors and maintenance mode 503s are left out, and you can ignore any
@@ -64,9 +65,12 @@ exception class you like.
   see what they ran into, how often and on which page, and open the error at their own occurrence
 - Alert emails when an error is new or comes back, with a cooldown, nothing personal in them, and
   Resolve and Snooze buttons that ask you to confirm in the control panel
+- The same alerts in a Slack channel, if you add a webhook
 - A Create GitHub issue button, off until you turn it on, that shows you everything before it goes,
   with the code around the failing lines and any credentials in it masked
 - A Copy for AI button that puts a prompt on your clipboard and sends nothing anywhere
+- Tools for Craft's own MCP server (Craft 5.12.1 or later), so a coding assistant you connect can read
+  the errors and resolve them, within your own permissions
 - A Static cache panel on failed form submissions, with the Blitz fix spelled out
 - Events, a `report()` method and public read methods for plugins that want to work with it, without
   having to require it
@@ -83,8 +87,8 @@ to manage that yourself:
   personal.
 - **Remaining data found for you.** If anything is left behind for a deleted user, say because
   Hiccup was off at the time, the Hiccup Personal Data utility lists it with one button to erase it.
-- **Search by email address.** Put in an address and it finds every place Hiccup stored it, signed
-  in or not, shows you what it found and erases it when you confirm.
+- **Search by email address.** Put in an address and it searches the diagnostic data Hiccup still
+  holds, signed in or not, and shows you the matches to review before you erase anything.
 - **Erase someone's history and keep their account.** For a customer whose account has to stay,
   you can erase what Hiccup holds on them without touching the Craft account.
 
@@ -97,7 +101,7 @@ Full documentation is at [johnhenry.ie/plugins/hiccup/docs](https://johnhenry.ie
 
 ## Requirements
 
-- Craft CMS 5.6 or later
+- Craft CMS 5.8 or later
 - PHP 8.2 or later
 - MySQL or PostgreSQL
 

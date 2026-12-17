@@ -281,7 +281,7 @@
 
         {{ forms.lightswitchField({
             label: 'Logged errors from all plugins'|t('hiccup'),
-            instructions: 'Records error-level log messages from every installed plugin, using each plugin’s handle as its log category. New plugins are picked up automatically. Some plugins log errors you can’t act on, so expect some noise.'|t('hiccup'),
+            instructions: 'Records error-level log messages from every installed plugin, whether it logs under its handle or a class name. New plugins are picked up automatically. Some plugins log errors you can’t act on, so expect some noise.'|t('hiccup'),
             id: 'captureAllPluginLogs',
             name: 'settings[captureAllPluginLogs]',
             on: settings.captureAllPluginLogs,

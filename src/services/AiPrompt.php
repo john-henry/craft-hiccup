@@ -31,9 +31,9 @@ use yii\base\InvalidConfigException;
  * plugin's own code when that is where it points) and the other in-app frames
  * by location, the chosen occurrence's request line (path and query, no
  * host) and environment, the impact counts and the enabled plugins with
- * their versions. URLs and email addresses in messages and job descriptions,
- * and email addresses in the request line and console arguments, are blanked
- * out. It never holds users, browser or OS names, or vendor code other than
+ * their versions. Web addresses in messages and job descriptions are kept with
+ * the credentials in them masked. Other URLs, and email addresses there, in the
+ * request line and in console arguments, are blanked out. It never holds users, browser or OS names, or vendor code other than
  * a blamed plugin's nearest frame.
  *
  * For people with the view-request permission (see [[includesRequestFor()]]),
@@ -50,8 +50,8 @@ use yii\base\InvalidConfigException;
  * than the error page shows them.
  *
  * The MCP tools hand the same prompt to whichever client called them,
- * through [[forMcp()]], which leaves out the opening request and quotes code
- * only from the site's own files.
+ * through [[forMcp()]], which leaves out the opening request, blanks every URL
+ * and quotes code only from the site's own files.
  *
  * @author John Henry Donovan <info@johnhenry.ie>
  * @since 1.0.0
@@ -386,7 +386,7 @@ class AiPrompt extends Component
         $included = [];
         $summary = MessageSummary::summarise($class, $message, null);
         $summaryLine = $summary['summary'] !== null
-            ? MessageSummary::clamp(SensitiveText::blank($summary['summary']), MessageSummary::MAX_LENGTH)
+            ? MessageSummary::clamp($this->_maskText($summary['summary'], $forMcp), MessageSummary::MAX_LENGTH)
             : $class;
 
         $lines = [
@@ -424,7 +424,7 @@ class AiPrompt extends Component
             $lines[] = '- Raised in: ' . Markdown::inlineCode($inbox->getPluginLabel($plugin) . ($version !== null ? ' ' . $version : ''));
         }
 
-        $masked = SensitiveText::blank($message);
+        $masked = $this->_maskText($message, $forMcp);
 
         if ($masked !== '') {
             $included[] = self::PART_MESSAGE;
@@ -433,7 +433,7 @@ class AiPrompt extends Component
 
         if ($chain !== []) {
             $included[] = self::PART_CHAIN;
-            array_push($lines, '', '## Caused by', '', ...$this->_chainLines($chain));
+            array_push($lines, '', '## Caused by', '', ...$this->_chainLines($chain, $forMcp));
         }
 
         $trace = $this->_traceLines($quotable);
@@ -453,7 +453,7 @@ class AiPrompt extends Component
         }
 
         $included[] = self::PART_ENVIRONMENT;
-        array_push($lines, '', '## Environment', '', ...$this->_environment($context));
+        array_push($lines, '', '## Environment', '', ...$this->_environment($context, $forMcp));
 
         $included[] = self::PART_IMPACT;
         array_push($lines, '', '## Impact', '', ...$this->_impactLines($errorId, (int)$error['count'], (string)$error['source']));
@@ -496,19 +496,36 @@ class AiPrompt extends Component
     }
 
     /**
+     * Returns text with email addresses blanked out, and its URLs masked for the clipboard or blanked out for MCP.
+     *
+     * An MCP result goes to the client without anyone reading it first, so it gets no addresses at all.
+     *
+     * @param string $text The text.
+     * @param bool $forMcp Whether the text is an MCP report.
+     * @return string
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _maskText(string $text, bool $forMcp): string
+    {
+        return $forMcp ? SensitiveText::blank($text) : SensitiveText::maskUrls($text);
+    }
+
+    /**
      * Returns a line per previous exception: class, masked message and location.
      *
      * @param list<array{class: string, message: string, file: string, line: int}> $chain The previous exceptions, outermost first.
+     * @param bool $forMcp Whether the text is an MCP report.
      * @return string[]
      * @author John Henry Donovan <info@johnhenry.ie>
      * @since 1.0.0
      */
-    private function _chainLines(array $chain): array
+    private function _chainLines(array $chain, bool $forMcp): array
     {
         $lines = [];
 
         foreach ($chain as $link) {
-            $message = mb_substr(trim((string)preg_replace('/\s+/u', ' ', SensitiveText::blank($link['message']))), 0, self::MAX_CHAIN_MESSAGE);
+            $message = mb_substr(trim((string)preg_replace('/\s+/u', ' ', $this->_maskText($link['message'], $forMcp))), 0, self::MAX_CHAIN_MESSAGE);
             $line = '- ' . Markdown::inlineCode($link['class']);
 
             if ($message !== '') {
@@ -690,11 +707,12 @@ class AiPrompt extends Component
      * the prompt leaves the site.
      *
      * @param array<string, mixed>|null $context The recorded environment.
+     * @param bool $forMcp Whether the text is an MCP report.
      * @return string[]
      * @author John Henry Donovan <info@johnhenry.ie>
      * @since 1.0.0
      */
-    private function _environment(?array $context): array
+    private function _environment(?array $context, bool $forMcp): array
     {
         $version = ($context['craftVersion'] ?? null) ?: Craft::$app->getVersion();
         $edition = ($context['craftEdition'] ?? null) ?: Craft::$app->edition->name;
@@ -720,7 +738,7 @@ class AiPrompt extends Component
             $line = '- Queue job: ' . Markdown::inlineCode($job['class']);
 
             if (is_string($job['description'] ?? null) && $job['description'] !== '') {
-                $line .= ' ' . Markdown::inlineCode(SensitiveText::blank($job['description']));
+                $line .= ' ' . Markdown::inlineCode($this->_maskText($job['description'], $forMcp));
             }
 
             $lines[] = $line . (is_int($job['attempt'] ?? null) && $job['attempt'] > 0 ? ', attempt ' . $job['attempt'] : '');

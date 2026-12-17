@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Craft;
 use craft\base\Component;
+use craft\db\Connection;
 use craft\db\Query;
 use craft\errors\SiteNotFoundException;
 use craft\helpers\App;
@@ -17,6 +18,7 @@ use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\Queue;
 use craft\helpers\UrlHelper;
+use craft\queue\Queue as CraftQueue;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\TransferException;
 use InvalidArgumentException;
@@ -179,7 +181,7 @@ class Alerts extends Component
                 return;
             }
 
-            self::$_queuedJobId = Queue::push(new SendAlerts());
+            self::$_queuedJobId = $this->_outsideTransaction(static fn(): ?string => Queue::push(new SendAlerts()));
         } catch (Throwable $e) {
             self::$_queuedJobId = null;
             Craft::warning('Could not queue the alert job: ' . ExceptionLogText::describe($e), 'hiccup');
@@ -536,7 +538,7 @@ class Alerts extends Component
         }
 
         try {
-            if (Craft::$app->getQueue()->isWaiting(self::$_queuedJobId)) {
+            if ($this->_outsideTransaction(static fn(): bool => Craft::$app->getQueue()->isWaiting(self::$_queuedJobId))) {
                 return true;
             }
         } catch (Throwable) {
@@ -545,6 +547,39 @@ class Alerts extends Component
         self::$_queuedJobId = null;
 
         return false;
+    }
+
+    /**
+     * Runs a queue call through the error store's connection while the request has a transaction open.
+     *
+     * The error is stored outside that transaction, so its alert job has to be
+     * too: a rollback, or a fatal error that ends the request, would undo the
+     * job and leave the error waiting for an alert nothing sends. A queue that
+     * keeps its jobs anywhere but Craft's database is called as it is.
+     *
+     * @template T
+     * @param Closure(): T $callback The queue call.
+     * @return T
+     * @throws Throwable If the queue call fails.
+     * @author John Henry Donovan
+     * @since 1.0.0
+     */
+    private function _outsideTransaction(Closure $callback): mixed
+    {
+        $queue = Craft::$app->getQueue();
+
+        if (!$queue instanceof CraftQueue || !$queue->db instanceof Connection || $queue->db->getTransaction() === null) {
+            return $callback();
+        }
+
+        $db = $queue->db;
+        $queue->db = Hiccup::getInstance()->getRecorder()->getStore()->getConnection();
+
+        try {
+            return $callback();
+        } finally {
+            $queue->db = $db;
+        }
     }
 
     /**
@@ -747,7 +782,7 @@ class Alerts extends Component
                     ->from(ErrorRecord::tableName())
                     ->where([$pending => true])
                     ->andWhere(['>=', $alertedAt, Db::prepareDateForDb($cutoff)])
-                    ->min($alertedAt);
+                    ->min("[[$alertedAt]]");
 
                 if ($min !== null && ($earliest === null || (string)$min < $earliest)) {
                     $earliest = (string)$min;

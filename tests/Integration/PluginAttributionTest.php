@@ -405,5 +405,8 @@ it('maps a control panel template to the plugin that ships it, and site and core
 it('maps a log category to an installed plugin handle', function() {
     expect(PluginAttribution::forLogCategory('link-audit'))->toBe('link-audit')
         ->and(PluginAttribution::forLogCategory('not-a-plugin'))->toBeNull()
+        ->and(PluginAttribution::forLogCategory('johnhenry\linkaudit\services\Checker::check'))->toBe('link-audit')
+        ->and(PluginAttribution::forLogCategory('craft\commerce\stripe\gateways\PaymentIntents::refund'))->toBe('commerce-stripe')
+        ->and(PluginAttribution::forLogCategory('craft\commerce\services\Payments::processPayment'))->toBe('commerce')
         ->and(PluginAttribution::forLogCategory('yii\web\HttpException'))->toBeNull();
 });
